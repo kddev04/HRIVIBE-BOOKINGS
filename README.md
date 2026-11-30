@@ -39,9 +39,22 @@ Then open http://localhost:5173. Opening `index.html` by double-click works, but
 
 ## Booking flow today
 
-The enquiry form builds a WhatsApp message (name, line-up, event type, date, city, details) and opens `wa.me/917887553248`. Nothing is stored server-side yet — that is what the booking scanner will add.
+The enquiry form builds a WhatsApp message (name, line-up, event type, date, city, details) and opens `wa.me/917887553248`. At the same moment it posts the enquiry to the booking API, which keeps a central record. The WhatsApp hand-off never waits on the API.
+
+## Booking API (Netlify Functions)
+
+Everything runs on the same Netlify site, on the free tier.
+
+| Endpoint | What it does |
+|---|---|
+| `POST /api/booking` | Validates an enquiry and stores it in Netlify Blobs (store `bookings`). Bots that fill the hidden spam-trap field are ignored. |
+| `GET /api/bookings.csv?token=…` | Downloads every enquiry as a CSV that opens directly in Excel, newest first. |
+
+Code: `netlify/functions/` (handlers) and `netlify/lib/bookings.mjs` (validation + CSV, tested with `npm test`).
+
+**One-time setup in Netlify:** Site configuration → Environment variables → add `BOOKINGS_ADMIN_TOKEN` with a long random value. The export stays disabled until it is set. Then open `https://<your-site>/api/bookings.csv?token=<that value>` to download the sheet.
 
 ## Roadmap
 
-- Booking scanner API: read enquiries arriving on WhatsApp and email, parse them, and write them to a central DB / Excel sheet.
-- Hook the website form into that API as well as WhatsApp.
+- Booking scanner: read enquiries arriving on WhatsApp (WhatsApp Cloud API webhook → a Netlify Function) and email (a scheduled Netlify Function), parse them, and add them to the same `bookings` store.
+- Optional: mirror the store into a Google Sheet for live editing.

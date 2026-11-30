@@ -520,6 +520,8 @@
             <label for="fMsg">Anything else?</label>
             <textarea id="fMsg" name="msg" rows="3" placeholder="Set length, vibe, budget, songs you want to hear"></textarea>
           </div>
+          <!-- spam trap: hidden from people, bots fill it and get ignored by the API -->
+          <div class="hp" aria-hidden="true"><label for="fWebsite">Website</label><input id="fWebsite" name="website" type="text" tabindex="-1" autocomplete="off"></div>
           <p class="form__err" id="formErr" role="alert" hidden>Tell us your name first</p>
           <button class="btn btn--acid btn--wide" type="submit">
             <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-wa"/></svg>

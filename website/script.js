@@ -967,6 +967,22 @@
       if (msg) lines.push('Details: ' + msg);
       lines.push('', '(sent from the HRIVIBE website)');
       const url = 'https://wa.me/' + PHONE + '?text=' + encodeURIComponent(lines.join('\n'));
+      // Keep a central record too (Netlify Function -> Blobs). Fire-and-forget: WhatsApp opens
+      // either way, and keepalive lets the request finish even if this tab navigates away.
+      if (!isFile) {
+        try {
+          fetch('/api/booking', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            keepalive: true,
+            body: JSON.stringify({
+              name, lineup, type, city, msg,
+              date: String(f.get('date') || '').trim(),
+              website: String(f.get('website') || ''),
+            }),
+          }).catch(() => {});
+        } catch (x) { /* never block the WhatsApp hand-off */ }
+      }
       const w = window.open(url, '_blank');
       if (w) { try { w.opener = null; } catch (x) { /* ignore */ } } else { location.href = url; }
     });

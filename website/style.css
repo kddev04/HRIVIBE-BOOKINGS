@@ -2309,3 +2309,6 @@ button.bb__badge:hover { border-color: var(--acid); }
 }
 
 .tile--am { background: var(--dust); }
+
+/* spam trap field, kept out of sight and out of the tab order */
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }

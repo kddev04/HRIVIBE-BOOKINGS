@@ -1,0 +1,57 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { validateBooking, toCsv, tokenMatches, CSV_COLUMNS } from './bookings.mjs';
+
+const now = new Date('2026-12-01T10:00:00Z');
+
+test('accepts a normal enquiry and builds a record', () => {
+  const v = validateBooking({ name: '  Test  Venue ', lineup: 'Three-piece', type: 'Wedding / sangeet', date: '2026-12-24', city: 'Pune', msg: '90 min\nset' }, now);
+  assert.equal(v.ok, true);
+  assert.equal(v.record.name, 'Test Venue');
+  assert.equal(v.record.msg, '90 min set');
+  assert.equal(v.record.lineup, 'Three-piece');
+  assert.equal(v.record.status, 'new');
+  assert.equal(v.record.receivedAt, '2026-12-01T10:00:00.000Z');
+  assert.match(v.record.id, /^20261201100000-[a-z0-9]{1,6}$/);
+});
+
+test('requires a name', () => {
+  const v = validateBooking({ name: '   ' }, now);
+  assert.deepEqual([v.ok, v.status], [false, 400]);
+});
+
+test('rejects a malformed date', () => {
+  const v = validateBooking({ name: 'A', date: '24/12/2026' }, now);
+  assert.deepEqual([v.ok, v.status], [false, 400]);
+});
+
+test('silently ignores bots that fill the honeypot', () => {
+  const v = validateBooking({ name: 'Bot', website: 'http://spam' }, now);
+  assert.deepEqual([v.ok, v.status], [false, 202]);
+});
+
+test('drops unknown line-ups and caps long fields', () => {
+  const v = validateBooking({ name: 'x'.repeat(500), lineup: 'Orchestra' }, now);
+  assert.equal(v.record.lineup, '');
+  assert.equal(v.record.name.length, 80);
+});
+
+test('CSV: header, newest first, quoting, formula guard, BOM', () => {
+  const csv = toCsv([
+    { id: 'a', receivedAt: '2026-01-01T00:00:00Z', name: 'Old' },
+    { id: 'b', receivedAt: '2026-02-01T00:00:00Z', name: '=HYPERLINK("x")', msg: 'He said "hi", ok' },
+  ]);
+  assert.ok(csv.startsWith('﻿' + CSV_COLUMNS.join(',')));
+  const lines = csv.trim().split('\r\n');
+  assert.equal(lines.length, 3);
+  assert.ok(lines[1].startsWith('b,'), 'newest first');
+  assert.ok(lines[1].includes(`"'=HYPERLINK(""x"")"`), 'formula neutralised and quoted');
+  assert.ok(lines[1].includes('"He said ""hi"", ok"'));
+});
+
+test('admin token comparison', () => {
+  assert.equal(tokenMatches('secret-1', 'secret-1'), true);
+  assert.equal(tokenMatches('secret-2', 'secret-1'), false);
+  assert.equal(tokenMatches('', ''), false);
+  assert.equal(tokenMatches(undefined, 'x'), false);
+});
