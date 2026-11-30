@@ -1,0 +1,12 @@
+# Allowlist: only the deployable site and repo docs are tracked.
+# Raw source media (the 75 MB promo, WhatsApp originals), the design-skill pack
+# and local Claude settings stay on the machine.
+/*
+!/.gitignore
+!/README.md
+!/website/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini

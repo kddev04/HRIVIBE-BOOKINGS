@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>HRIVIBE — Live Rock from Mumbai &amp; Pune</title>
+  <meta name="description" content="HRIVIBE — the indie rock band of singer-songwriter Hritik Dutta, with producer-guitarist Ashmit Narula. Hear every release, watch a live take, then book the band on WhatsApp.">
+  <meta name="theme-color" content="#111114">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="HRIVIBE — Live Rock">
+  <meta property="og:description" content="Early-2000s Indian rock, rediscovered live. Hear the songs, then book the band.">
+  <meta property="og:image" content="assets/img/stamp-original.jpg">
+
+  <link rel="icon" href="assets/img/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/img/favicon-180.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="assets/img/hrivibe-logo.png">
+
+  <link rel="stylesheet" href="style.css">
+  <script>
+    document.documentElement.classList.add('js');
+    /* safety net: if script.js never runs, drop the JS-only states so the page is still usable */
+    setTimeout(function () { if (!window.HRIVIBE_OK) document.documentElement.classList.remove('js'); }, 5000);
+  </script>
+</head>
+<body>
+  <!-- fixed atmosphere layers -->
+  <div class="atmo" aria-hidden="true"><i data-m="night"></i><i data-m="gold"></i><i data-m="ember"></i><i data-m="dust"></i></div>
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+
+  <!-- nav -->
+  <header class="nav" id="nav">
+    <a class="nav__brand" href="#top" aria-label="HRIVIBE home">
+      <img src="assets/img/hrivibe-stamp.png" alt="" width="40" height="40">
+      <img class="nav__word" src="assets/img/hrivibe-logo-cut.png" alt="HRIVIBE" width="897" height="250">
+    </a>
+    <nav class="nav__links" aria-label="Sections">
+      <a href="#music">Music</a>
+      <a href="#live">Live</a>
+      <a href="#band">Band</a>
+      <a href="#artwork">Artwork</a>
+      <a href="#nights">Nights</a>
+      <a href="#follow">Follow</a>
+    </nav>
+    <a class="pill pill--acid nav__book" href="#book">Book us</a>
+    <button class="nav__menu" id="menuBtn" type="button" aria-expanded="false" aria-controls="mobileMenu">
+      <span class="sr-only">Menu</span><i></i><i></i>
+    </button>
+  </header>
+
+  <div class="mmenu" id="mobileMenu" hidden>
+    <a href="#music">Music</a>
+    <a href="#live">Live</a>
+    <a href="#band">Band</a>
+    <a href="#artwork">Artwork</a>
+    <a href="#nights">Nights</a>
+    <a href="#follow">Follow</a>
+    <a href="#book">Book us</a>
+  </div>
+
+  <main id="top">
+    <!-- ===== HERO ===== -->
+    <section class="hero" id="hero" data-mood="night" aria-labelledby="heroTitle">
+      <button class="sticker" type="button" data-play="raatein-halaatein" aria-label="Play 15 seconds of Raatein Halaatein, out now">
+        <svg viewBox="0 0 200 200" aria-hidden="true"><use href="#splat"/></svg>
+        <span>Raatein<br>Halaatein<br><b>Out now ▶</b></span>
+      </button>
+
+      <p class="pill pill--live hero__pill" data-reveal>Wednesday Night Live</p>
+
+      <h1 class="sr-only" id="heroTitle">HRIVIBE — Hritik Dutta</h1>
+      <div class="hero__logo" id="logoSlot" aria-hidden="true">
+        <img class="hero__logo-fallback" src="assets/img/hrivibe-logo.png" alt="">
+      </div>
+
+      <div class="hero__grid">
+        <div class="hero__copy" data-reveal>
+          <p class="hero__name">Hritik Dutta</p>
+          <p class="hero__role">Singer-songwriter and frontman of HRIVIBE. Indie rock in Hindi and English, made with producer-guitarist <b>Ashmit Narula</b>.</p>
+          <p class="hero__tag">Early-2000s Indian rock, <em>rediscovered live</em></p>
+          <div class="hero__cta">
+            <a class="btn btn--bone" href="#music">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+              Hear the songs
+            </a>
+            <a class="btn btn--ghost" href="#book">Book the band</a>
+          </div>
+        </div>
+
+        <div class="hero__media" data-reveal>
+          <ul class="crate" id="crate" aria-label="Every HRIVIBE release, tap one to hear 15 seconds"><!-- filled from RELEASES --></ul>
+          <p class="crate__note">4 releases · 11 songs · tap a sleeve for 15 seconds</p>
+          <button class="livecard" type="button" id="heroLive" aria-label="Play the live take with sound">
+            <span class="livecard__thumb"><img src="assets/media/hrivibe-live-poster.jpg" alt="" width="88" height="88"><span>LIVE</span></span>
+            <span><span class="livecard__t">Live take: can you guess the song?</span><span class="livecard__s">Hritik, one mic, one acoustic · 0:41</span></span>
+            <span class="livecard__go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+          </button>
+        </div>
+      </div>
+
+      <span class="hero__scroll" aria-hidden="true"><i></i>scroll</span>
+    </section>
+
+    <!-- ===== TAPES ===== -->
+    <div class="tapes" aria-hidden="true">
+      <div class="tape tape--bone"><div class="tape__track">
+        <span>HRIVIBE ✶ Hritik Dutta ✶ Producer-guitarist Ashmit Narula ✶ Live rock ✶ </span><span>HRIVIBE ✶ Hritik Dutta ✶ Producer-guitarist Ashmit Narula ✶ Live rock ✶ </span>
+      </div></div>
+      <div class="tape tape--acid"><div class="tape__track">
+        <span>Raatein Halaatein out now ✶ Weddings ✶ Corporate parties ✶ College festivals ✶ Flea festivals ✶ Lounges ✶ Wednesday Night Live ✶ </span><span>Raatein Halaatein out now ✶ Weddings ✶ Corporate parties ✶ College festivals ✶ Flea festivals ✶ Lounges ✶ Wednesday Night Live ✶ </span>
+      </div></div>
+    </div>
+
+    <!-- ===== MUSIC ===== -->
+    <section class="music section" id="music" data-mood="gold" aria-labelledby="musicTitle">
+      <header class="section__head">
+        <p class="kicker" data-reveal>01 — Listen first</p>
+        <h2 class="display split" id="musicTitle">Hear it first</h2>
+        <p class="lede" data-reveal>Written and sung by Hritik Dutta, made with producer-guitarist Ashmit Narula. Every song is cut to its strongest 15 seconds. If one sticks, the full track is a tap away, and the band plays all of them live.</p>
+      </header>
+
+      <div class="music__grid">
+        <!-- featured: most played -->
+        <article class="feature" id="feature" data-track="raatein-halaatein" data-reveal>
+          <button class="feature__cover" type="button" data-play="raatein-halaatein" aria-label="Play 15 seconds of Raatein Halaatein">
+            <img src="assets/img/covers/raatein-halaatein.jpg" alt="Raatein Halaatein cover art" width="640" height="640">
+            <span class="feature__btn" aria-hidden="true">
+              <svg class="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              <svg class="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+            </span>
+          </button>
+          <div class="feature__body">
+            <p class="feature__rank">#1 most played</p>
+            <h3 class="feature__title">Raatein Halaatein</h3>
+            <p class="feature__meta">Single · 2025 · Uchi Vibe Music</p>
+            <div class="bar" aria-hidden="true"><span></span></div>
+            <p class="feature__links">
+              <a href="https://open.spotify.com/track/3yPIu4QjszJgqcevTPHKZG" target="_blank" rel="noopener">Spotify ↗</a>
+              <a href="https://music.apple.com/in/album/raatein-haalatein/1825389922?i=1825389926" target="_blank" rel="noopener">Apple Music ↗</a>
+              <a href="https://music.youtube.com/watch?v=gd26wqsrrY0" target="_blank" rel="noopener">YouTube Music ↗</a>
+              <a href="https://www.jiosaavn.com/p/song/search/Raatein-Halaatein/Raatein-Halaatein/SBgvdyZfZkQ" target="_blank" rel="noopener">JioSaavn ↗</a>
+              <a href="https://music.amazon.in/albums/B0FH31SP2B?trackAsin=B0FH2ZSS81" target="_blank" rel="noopener">Amazon Music ↗</a>
+            </p>
+            <p class="nudge">Liked that? <a href="https://open.spotify.com/track/3yPIu4QjszJgqcevTPHKZG" target="_blank" rel="noopener">Play the full song ↗</a> or <a href="#mv">watch the music video ↓</a></p>
+          </div>
+        </article>
+
+        <!-- ranked list -->
+        <div class="tracks" data-reveal>
+          <p class="tracks__head"><span>Ranked by Spotify plays</span><span>15s cut</span></p>
+          <ol class="tracks__list" id="trackList"><!-- filled from TRACKS in script.js --></ol>
+        </div>
+      </div>
+
+      <!-- releases -->
+      <div class="releases">
+        <h3 class="subhead" data-reveal>Every release</h3>
+        <ul class="sleeves" id="sleeves"><!-- filled from RELEASES in script.js --></ul>
+      </div>
+
+      <!-- music video -->
+      <div class="mv" id="mv" data-reveal>
+        <div class="mv__copy">
+          <h3 class="subhead">Raatein Halaatein, the music video</h3>
+          <p class="mv__meta">ft. Aneri Vajani · Uchi Vibe Music</p>
+        </div>
+        <div class="mv__frame" id="mvFrame">
+          <button class="mv__facade" id="mvPlay" type="button" aria-label="Play the Raatein Halaatein music video">
+            <img src="https://i.ytimg.com/vi/xUbjenoV8HQ/hqdefault.jpg" alt="" loading="lazy" width="480" height="360">
+            <span class="mv__btn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- every platform -->
+      <nav class="stream" aria-label="Stream HRIVIBE" data-reveal>
+        <span class="stream__label">Stream HRIVIBE on</span>
+        <a href="https://open.spotify.com/artist/2ePd0imFeyXIif8VEz5GZU" target="_blank" rel="noopener">Spotify</a>
+        <a href="https://music.apple.com/in/artist/hritik/1731560154" target="_blank" rel="noopener">Apple Music</a>
+        <a href="https://music.youtube.com/watch?v=gd26wqsrrY0" target="_blank" rel="noopener">YouTube Music</a>
+        <a href="https://www.jiosaavn.com/p/song/search/Raatein-Halaatein/Raatein-Halaatein/SBgvdyZfZkQ" target="_blank" rel="noopener">JioSaavn</a>
+        <a href="https://music.amazon.in/albums/B0FH31SP2B" target="_blank" rel="noopener">Amazon Music</a>
+        <a href="https://www.youtube.com/@UchiVibeMusic" target="_blank" rel="noopener">YouTube</a>
+      </nav>
+    </section>
+
+    <!-- ===== LIVE SESSION ===== -->
+    <section class="live section" id="live" data-mood="ember" aria-labelledby="liveTitle">
+      <div class="live__copy">
+        <p class="kicker" data-reveal>02 — Live session</p>
+        <h2 class="display split" id="liveTitle">Can you guess the song?</h2>
+        <p class="lede" data-reveal>One mic, one acoustic guitar, Hritik in the room. This is HRIVIBE stripped right back, before the band plugs in.</p>
+        <p class="note" data-reveal>Best with headphones · press play and the letters up top move with it</p>
+        <div class="viz" data-reveal><canvas id="viz" aria-hidden="true"></canvas></div>
+        <a class="textlink" href="#book" data-reveal>Want this at your venue? Book the band →</a>
+      </div>
+
+      <div class="player" id="player" data-tilt>
+        <div class="player__frame">
+          <div class="player__screen">
+            <video id="liveVideo" src="assets/media/hrivibe-live.mp4" poster="assets/media/hrivibe-live-poster.jpg" playsinline loop preload="metadata" aria-label="HRIVIBE live acoustic session video"></video>
+            <button class="player__big" id="bigPlay" type="button" aria-label="Play video with sound">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+            </button>
+            <span class="player__tag">REC ● LIVE</span>
+          </div>
+          <div class="player__bar">
+            <button class="ctrl" id="playBtn" type="button" aria-label="Play">
+              <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+              <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+            </button>
+            <label class="sr-only" for="seek">Seek</label>
+            <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1">
+            <span class="time" id="time">0:00</span>
+            <button class="ctrl" id="muteBtn" type="button" aria-label="Mute">
+              <svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              <svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+        </div>
+        <span class="player__label">Hritik / HRIVIBE — live take</span>
+      </div>
+    </section>
+
+    <!-- ===== BAND ===== -->
+    <section class="band section" id="band" data-mood="dust" aria-labelledby="bandTitle">
+      <header class="section__head">
+        <p class="kicker" data-reveal>03 — The band</p>
+        <h2 class="display split" id="bandTitle">Three people, one noise</h2>
+      </header>
+
+      <div class="cards">
+        <!-- To add a photo later: put <img class="card__photo" src="..." alt=""> as the first child of .card__face -->
+        <article class="card card--lead" data-tilt style="--d:0">
+          <div class="card__face">
+            <div class="card__stamp" aria-hidden="true"><span>H</span></div>
+            <p class="card__role">Lead vocals · Acoustic guitar</p>
+            <h3 class="card__name">Hritik Dutta</h3>
+            <p class="card__bio">Singer-songwriter and frontman. Writes the songs in Hindi and English, sings them, plays acoustic, and runs the bookings.</p>
+            <ul class="chips" aria-label="Roles"><li>Lead vocals</li><li>Acoustic</li><li>Songwriter</li></ul>
+            <a class="ig" href="https://www.instagram.com/hritik.hrivibe/" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ig"/></svg>@hritik.hrivibe
+            </a>
+          </div>
+        </article>
+
+        <article class="card card--ink" data-tilt style="--d:1">
+          <div class="card__face">
+            <div class="card__stamp" aria-hidden="true"><span>A</span></div>
+            <p class="card__role">Producer · Lead / electric guitar</p>
+            <h3 class="card__name">Ashmit Narula</h3>
+            <p class="card__bio">Producer-guitarist. The leads, the tones, and the sound you hear on the records.</p>
+            <ul class="chips" aria-label="Roles"><li>Lead guitar</li><li>Electric</li><li>Producer</li></ul>
+            <a class="ig" href="https://www.instagram.com/ashmyth_/" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ig"/></svg>@ashmyth_
+            </a>
+          </div>
+        </article>
+
+        <article class="card" data-tilt style="--d:2">
+          <div class="card__face">
+            <div class="card__stamp" aria-hidden="true"><span>C</span></div>
+            <p class="card__role">Drums</p>
+            <h3 class="card__name">Chirayu Gondkar</h3>
+            <p class="card__bio">Behind the kit. Holds the floor together and makes sure Wednesday nights hit hard.</p>
+            <ul class="chips" aria-label="Roles"><li>Drums</li><li>Rhythm</li></ul>
+            <a class="ig" href="https://www.instagram.com/chirrayu.g/" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ig"/></svg>@chirrayu.g
+            </a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===== ARTWORK ===== -->
+    <section class="art section" id="artwork" data-mood="night" aria-labelledby="artTitle">
+      <header class="section__head">
+        <p class="kicker" data-reveal>04 — Artwork</p>
+        <h2 class="display split" id="artTitle">The wall of nights</h2>
+        <p class="lede" data-reveal>Posters, covers, jams and the stamp. Drag or swipe the ring, tap a piece to open it.</p>
+      </header>
+
+      <div class="ring-view" id="ringView">
+        <div class="ring-stage" id="ringStage" tabindex="0" aria-roledescription="carousel" aria-label="HRIVIBE artwork, use arrow keys to rotate">
+          <div class="ring" id="ring"></div>
+        </div>
+      </div>
+      <div class="ring-ui">
+        <button class="ctrl ctrl--round" id="ringPrev" type="button" aria-label="Previous artwork">←</button>
+        <p class="ring-caption" id="ringCaption" aria-live="polite"></p>
+        <button class="ctrl ctrl--round" id="ringNext" type="button" aria-label="Next artwork">→</button>
+      </div>
+      <noscript>
+        <div class="art-fallback">
+          <img src="assets/img/poster-zillat.jpg" alt="HRIVIBE presents Zillat poster">
+          <img src="assets/img/poster-swig-petercat.jpg" alt="HRIVIBE tribute to Peter Cat Recording Co. poster">
+          <img src="assets/img/poster-bardello.jpg" alt="Bardello live music night poster">
+        </div>
+      </noscript>
+    </section>
+
+    <!-- ===== NIGHTS ===== -->
+    <section class="nights section" id="nights" data-mood="ember" aria-labelledby="nightsTitle">
+      <header class="section__head">
+        <p class="kicker" data-reveal>05 — Nights</p>
+        <h2 class="display split" id="nightsTitle">Wednesdays are ours</h2>
+      </header>
+      <ol class="tickets">
+        <li class="ticket" data-reveal>
+          <div class="ticket__date"><b>04.11</b><span>9PM+</span></div>
+          <div class="ticket__body">
+            <p class="ticket__kicker">Wednesday Night Live</p>
+            <h3>HRIVIBE presents ZILLAT</h3>
+            <p>HRIVIBE hosts the night and brings ZILLAT to the stage.</p>
+          </div>
+          <span class="ticket__stub" aria-hidden="true">ADMIT ONE</span>
+        </li>
+        <li class="ticket" data-reveal>
+          <div class="ticket__date"><b>10.06</b><span>9PM+</span></div>
+          <div class="ticket__body">
+            <p class="ticket__kicker">Wednesday Night Live · SWIG, S.B. Road</p>
+            <h3>Tribute to Peter Cat Recording Co.</h3>
+            <p>A tribute night to one of Indian indie's most loved bands.</p>
+          </div>
+          <span class="ticket__stub" aria-hidden="true">ADMIT ONE</span>
+        </li>
+        <li class="ticket" data-reveal>
+          <div class="ticket__date"><b>Every</b><span>Wed</span></div>
+          <div class="ticket__body">
+            <p class="ticket__kicker">Bardello, Pune · Live Music Night</p>
+            <h3>feat. Hritik / HRIVIBE</h3>
+            <p>Live Music Night at Bardello, every Wednesday.</p>
+          </div>
+          <span class="ticket__stub" aria-hidden="true">ADMIT ONE</span>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ===== FOLLOW ===== -->
+    <section class="follow section" id="follow" data-mood="gold" aria-labelledby="followTitle">
+      <header class="section__head">
+        <p class="kicker" data-reveal>06 — Stay close</p>
+        <h2 class="display split" id="followTitle">Follow the noise</h2>
+        <p class="lede" data-reveal>Jams, gig nights and new songs get posted here. Follow along, then come to a Wednesday.</p>
+      </header>
+      <div class="follow__grid">
+        <a class="tile tile--ig" href="https://www.instagram.com/hritik.hrivibe/" target="_blank" rel="noopener" data-reveal>
+          <span class="tile__k">Instagram · @hritik.hrivibe</span>
+          <span class="tile__t">Follow<br>Hritik</span>
+          <span class="tile__s">Open Instagram ↗</span>
+        </a>
+        <a class="tile tile--sp" href="https://open.spotify.com/artist/2ePd0imFeyXIif8VEz5GZU" target="_blank" rel="noopener" data-reveal>
+          <span class="tile__k">Spotify · Hritik / HRIVIBE</span>
+          <span class="tile__t">Follow on Spotify</span>
+          <span class="tile__s">Every release in one place ↗</span>
+        </a>
+        <a class="tile tile--yt" href="https://www.youtube.com/@UchiVibeMusic" target="_blank" rel="noopener" data-reveal>
+          <span class="tile__k">YouTube · Uchi Vibe Music</span>
+          <span class="tile__t">Watch the videos</span>
+          <span class="tile__s">Raatein Halaatein and more ↗</span>
+        </a>
+        <a class="tile tile--ash" href="https://www.instagram.com/ashmyth_/" target="_blank" rel="noopener" data-reveal>
+          <span class="tile__k">Instagram · @ashmyth_</span>
+          <span class="tile__t">The producer</span>
+          <span class="tile__s">Ashmit Narula, guitar and production ↗</span>
+        </a>
+        <a class="tile tile--am" href="https://music.apple.com/in/artist/hritik/1731560154" target="_blank" rel="noopener" data-reveal>
+          <span class="tile__k">Apple Music · Hritik</span>
+          <span class="tile__t">Add to your library</span>
+          <span class="tile__s">Album and singles ↗</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- ===== BOOK / RECEPTION ===== -->
+    <section class="book" id="book" data-mood="dust" aria-labelledby="bookTitle">
+      <!-- the band promo opens the enquiries: muted loop in the background, sound on request -->
+      <div class="promo" id="promo">
+        <video class="promo__video" id="promoVideo" muted loop playsinline preload="none" poster="assets/media/promo-poster.jpg"
+          data-src-small="assets/media/promo-540.mp4" data-src-large="assets/media/promo-960.mp4"
+          aria-label="HRIVIBE band promo: live sets for weddings, corporate parties, college festivals, flea festivals, lounges and venues"></video>
+        <div class="promo__shade" aria-hidden="true"></div>
+        <div class="promo__inner">
+          <p class="kicker" data-reveal>07 — Reception</p>
+          <p class="promo__ask" data-reveal>Looking for a live band?</p>
+          <h2 class="display display--xl split" id="bookTitle">Book HRIVIBE</h2>
+          <ul class="promo__genres" aria-label="Styles" data-reveal><li>English / Hindi</li><li>Pop</li><li>Rock</li><li>Jazz</li><li>Bollywood</li></ul>
+          <ul class="promo__events" aria-label="Occasions" data-reveal><li>Weddings</li><li>Corporate parties</li><li>College festivals</li><li>Flea festivals</li><li>Lounges / venues</li><li>Anything</li></ul>
+          <div class="promo__cta" data-reveal>
+            <a class="btn btn--acid" href="#bookForm">Send an enquiry ↓</a>
+            <button class="btn btn--ghost" type="button" id="promoSound" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/></svg>
+              <span>Watch with sound</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="book__body">
+      <p class="lede book__lede" data-reveal>Pick a line-up, fill in the rest, and it opens WhatsApp with your message ready for Hritik. <a class="textlink" href="#music">Not sure yet? Hear the songs first ↑</a></p>
+
+      <div class="book__grid">
+        <form class="form" id="bookForm" novalidate data-reveal>
+          <fieldset class="field lineup">
+            <legend>Line-up</legend>
+            <div class="lineup__opts">
+              <label class="lineup__opt"><input type="radio" name="lineup" value="Solo (1 piece, acoustic)"><span><b>1</b><strong>Solo</strong><em>Acoustic set</em></span></label>
+              <label class="lineup__opt"><input type="radio" name="lineup" value="Duo (2 piece)"><span><b>2</b><strong>Duo</strong><em>Two guitars</em></span></label>
+              <label class="lineup__opt"><input type="radio" name="lineup" value="Three-piece"><span><b>3</b><strong>Three-piece</strong><em>Guitars + drums</em></span></label>
+              <label class="lineup__opt"><input type="radio" name="lineup" value="Full band"><span><b>Full</b><strong>Full band</strong><em>Everything plugged in</em></span></label>
+            </div>
+          </fieldset>
+          <div class="field">
+            <label for="fName">Your name</label>
+            <input id="fName" name="name" type="text" autocomplete="name" required placeholder="Who's asking?">
+          </div>
+          <div class="field">
+            <label for="fType">What's the night?</label>
+            <select id="fType" name="type">
+              <option>Wedding / sangeet</option>
+              <option>Corporate party</option>
+              <option>College festival</option>
+              <option>Flea festival</option>
+              <option>Lounge / venue gig</option>
+              <option>Private event</option>
+              <option>Collab / studio</option>
+              <option>Anything else</option>
+            </select>
+          </div>
+          <div class="field field--half">
+            <label for="fDate">Date</label>
+            <input id="fDate" name="date" type="date">
+          </div>
+          <div class="field field--half">
+            <label for="fCity">City / venue</label>
+            <input id="fCity" name="city" type="text" placeholder="Mumbai, Pune…">
+          </div>
+          <div class="field">
+            <label for="fMsg">Anything else?</label>
+            <textarea id="fMsg" name="msg" rows="3" placeholder="Set length, vibe, budget, songs you want to hear"></textarea>
+          </div>
+          <p class="form__err" id="formErr" role="alert" hidden>Tell us your name first</p>
+          <button class="btn btn--acid btn--wide" type="submit">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-wa"/></svg>
+            Send on WhatsApp
+          </button>
+        </form>
+
+        <aside class="desk" data-tilt data-reveal>
+          <div class="desk__inner">
+            <img class="desk__stamp" src="assets/img/hrivibe-stamp.png" alt="" width="120" height="120">
+            <p class="desk__kicker">Direct line · Hritik</p>
+            <a class="desk__num" href="https://wa.me/917887553248?text=Hi%20Hritik%2C%20I%27d%20like%20to%20book%20HRIVIBE." target="_blank" rel="noopener">+91 78875 53248</a>
+            <div class="desk__actions">
+              <a class="btn btn--bone" href="https://wa.me/917887553248?text=Hi%20Hritik%2C%20I%27d%20like%20to%20book%20HRIVIBE." target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-wa"/></svg>WhatsApp
+              </a>
+              <a class="btn btn--ghost" href="tel:+917887553248">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-phone"/></svg>Call
+              </a>
+            </div>
+            <ul class="desk__ig">
+              <li><a href="https://www.instagram.com/hritik.hrivibe/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ig"/></svg><span>@hritik.hrivibe</span><em>vocals</em></a></li>
+              <li><a href="https://www.instagram.com/ashmyth_/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ig"/></svg><span>@ashmyth_</span><em>producer</em></a></li>
+            </ul>
+            <a class="desk__listen" href="https://taplink.cc/hritik.ep" target="_blank" rel="noopener">All links (taplink) ↗</a>
+          </div>
+        </aside>
+      </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <img class="foot__stamp" src="assets/img/hrivibe-stamp.png" alt="" width="120" height="120" loading="lazy">
+    <img class="foot__word" src="assets/img/hrivibe-logo-cut.png" alt="HRIVIBE" width="897" height="250" loading="lazy">
+    <p class="foot__names">Hritik Dutta / HRIVIBE · with producer-guitarist Ashmit Narula</p>
+    <p class="foot__small">© <span id="year">2026</span> HRIVIBE · Mumbai / Pune · Songs © Uchi Vibe Music</p>
+    <a class="foot__top" href="#top">Back to top ↑</a>
+  </footer>
+
+  <!-- now playing (shows only while a snippet or the video plays) -->
+  <div class="np" id="np" aria-live="polite" hidden>
+    <img class="np__cover" id="npCover" src="" alt="" width="44" height="44">
+    <div class="np__text">
+      <p class="np__title" id="npTitle"></p>
+      <p class="np__sub" id="npSub"></p>
+      <div class="np__bar"><span id="npBar"></span></div>
+    </div>
+    <a class="np__full" id="npFull" href="#" target="_blank" rel="noopener">Full song ↗</a>
+    <button class="ctrl np__stop" id="npStop" type="button" aria-label="Stop">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7z"/></svg>
+    </button>
+  </div>
+
+  <!-- lightbox -->
+  <dialog class="lightbox" id="lightbox" aria-labelledby="lbCap">
+    <button class="lightbox__close ctrl ctrl--round" id="lbClose" type="button" aria-label="Close">✕</button>
+    <button class="lightbox__nav lightbox__nav--prev ctrl ctrl--round" id="lbPrev" type="button" aria-label="Previous">←</button>
+    <figure>
+      <img id="lbImg" src="" alt="">
+      <figcaption id="lbCap"></figcaption>
+    </figure>
+    <button class="lightbox__nav lightbox__nav--next ctrl ctrl--round" id="lbNext" type="button" aria-label="Next">→</button>
+  </dialog>
+
+  <!-- svg sprites -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="splat" viewBox="0 0 200 200">
+        <path d="M100 6l13 52 30-34-9 46 52-14-40 33 48 16-50 6 28 42-44-24 2 52-22-46-24 44 4-52-46 22 30-42-50-8 48-14-38-35 50 16-8-46 30 36z"/>
+      </symbol>
+      <symbol id="i-wa" viewBox="0 0 24 24">
+        <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z" fill="currentColor"/>
+      </symbol>
+      <symbol id="i-ig" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/>
+        <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/>
+        <circle cx="17.4" cy="6.6" r="1.3" fill="currentColor"/>
+      </symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24">
+        <path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" fill="currentColor"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <script src="script.js" defer></script>
+</body>
+</html>
