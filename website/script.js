@@ -148,6 +148,17 @@
     if (!promo.visible) promo.el.pause();
   }
 
+  /* ---------- billboard: the promo loops muted at the top, sound on request ---------- */
+  const bb = { el: $('#bbVideo'), box: $('#top'), mute: $('#bbMute'), visible: true };
+  function setBBSound(on) {
+    if (!bb.el) return;
+    bb.el.muted = !on;
+    bb.box.classList.toggle('is-sound', on);
+    bb.mute.setAttribute('aria-pressed', String(on));
+    bb.mute.setAttribute('aria-label', on ? 'Mute promo' : 'Unmute promo');
+  }
+  function muteBB() { if (bb.el && !bb.el.muted) setBBSound(false); }
+
   const media = { el: null, trackId: null };
   const np = {
     box: $('#np'), cover: $('#npCover'), title: $('#npTitle'), sub: $('#npSub'),
@@ -212,6 +223,7 @@
     stopSnippet();
     pauseMV();
     mutePromo();
+    muteBB();
     $$('.is-done').forEach((el) => el.classList.remove('is-done'));
     media.trackId = id;
     media.el = snd;
@@ -285,6 +297,7 @@
     stopSnippet();
     pauseMV();
     mutePromo();
+    muteBB();
     media.el = video;
     video.muted = false;
     connect(video);
@@ -328,6 +341,7 @@
       if (!video.paused) video.pause();
       stopSnippet();
       mutePromo();
+      muteBB();
       npHide(0);
       const f = doc.createElement('iframe');
       f.src = 'https://www.youtube-nocookie.com/embed/xUbjenoV8HQ?autoplay=1&rel=0&playsinline=1&enablejsapi=1';
@@ -369,6 +383,7 @@
         if (!video.paused) video.pause();
         stopSnippet();
         pauseMV();
+        muteBB();
         npHide(0);
         load();
         v.muted = false;
@@ -527,10 +542,93 @@
   });
 
   safe('heroLive', () => {
-    $('#heroLive').addEventListener('click', () => {
+    const hl = $('#heroLive');
+    if (!hl) return;
+    hl.addEventListener('click', () => {
       playVideo();
       $('#live').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
     });
+  });
+
+  safe('billboard', () => {
+    const v = bb.el;
+    if (!v) return;
+    v.muted = true;
+    v.setAttribute('muted', '');
+    const conn = navigator.connection || {};
+    const small = window.innerWidth <= 760 || conn.saveData || /(^|-)2g$/.test(conn.effectiveType || '');
+    v.src = v.getAttribute(small ? 'data-src-small' : 'data-src-large');
+    const tryPlay = () => { const p = v.play(); if (p && p.catch) p.catch(() => {}); };
+    tryPlay();
+    // loop only while the card is on screen: saves battery and data on phones
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver((es) => {
+        bb.visible = es[0].isIntersecting;
+        if (bb.visible) tryPlay(); else v.pause();
+      }, { threshold: 0.2 }).observe($('.bb__card'));
+    }
+    const startSound = (restart) => {
+      if (!video.paused) video.pause();
+      stopSnippet();
+      pauseMV();
+      mutePromo();
+      npHide(0);
+      if (restart) { try { v.currentTime = 0; } catch (e) { /* not ready */ } }
+      setBBSound(true);
+      tryPlay();
+    };
+    bb.mute.addEventListener('click', () => { if (v.muted) startSound(false); else setBBSound(false); });
+    $('#bbPlay').addEventListener('click', () => startSound(true));
+  });
+
+  safe('top10', () => {
+    const list = $('#top10');
+    list.innerHTML = TRACKS.filter((t) => !t.unranked).slice(0, 10).map((t, i) =>
+      '<li data-track="' + t.id + '">' +
+      '<button class="t10" type="button" data-play="' + t.id + '" aria-pressed="false" aria-label="Number ' + (i + 1) + ', ' + esc(t.title) + '. Play 15 seconds">' +
+      '<span class="t10__n" aria-hidden="true">' + (i + 1) + '</span>' +
+      '<span class="t10__c"><img src="' + coverSrc(t.cover) + '" alt="" width="320" height="320" loading="lazy"><span class="t10__p" aria-hidden="true">' + icons + '</span></span>' +
+      '</button>' +
+      '<span class="t10__meta"><span class="t10__t">' + esc(t.title) + '</span><span class="t10__m">' + esc(t.release) + '</span></span>' +
+      '</li>'
+    ).join('');
+  });
+
+  safe('rowArrows', () => {
+    $$('[data-scroll]').forEach((b) => b.addEventListener('click', () => {
+      const track = $('#' + b.getAttribute('data-scroll'));
+      track.scrollBy({ left: Number(b.getAttribute('data-dir')) * track.clientWidth * 0.8, behavior: reduceMotion ? 'auto' : 'smooth' });
+    }));
+  });
+
+  safe('watch', () => {
+    const go = (sel) => { const el = $(sel); if (el) el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }); };
+    $$('[data-watch]').forEach((b) => b.addEventListener('click', () => {
+      const w = b.getAttribute('data-watch');
+      if (w === 'live') { playVideo(); go('#player'); }
+      else if (w === 'mv') { go('#mv'); const mb = $('#mvPlay'); if (mb) mb.click(); }
+      else if (w === 'promo') { go('.bb__card'); $('#bbPlay').click(); }
+      else if (w === 'art') { go('#artwork'); }
+    }));
+  });
+
+  /* app-bar tabs follow the section in view */
+  safe('tabs', () => {
+    if (!('IntersectionObserver' in window)) return;
+    const tabs = $$('[data-tab]');
+    const setTab = (id) => tabs.forEach((t) => t.classList.toggle('is-active', t.getAttribute('data-tab') === id));
+    const map = { hero: 'top' };
+    const to = new IntersectionObserver((es) => {
+      es.forEach((en) => {
+        if (!en.isIntersecting) return;
+        const id = map[en.target.id] || en.target.id;
+        setTab(id);
+        const chip = $('.tabs-m [data-tab="' + id + '"]');
+        const bar = $('.tabs-m');
+        if (chip && bar && getComputedStyle(bar).display !== 'none') bar.scrollTo({ left: chip.offsetLeft - 16, behavior: 'smooth' });
+      });
+    }, { rootMargin: '-45% 0px -45% 0px' });
+    $$('main > section[id]').forEach((sec) => to.observe(sec));
   });
 
   /* the page light follows the album cover of the section in view */
@@ -571,12 +669,7 @@
 
   safe('reveals', () => {
     $$('.card').forEach((c) => c.setAttribute('data-reveal-card', ''));
-    const hero = $('#hero');
-    $$('[data-reveal]', hero).forEach((el, i) => {
-      el.style.transitionDelay = (0.35 + i * 0.1) + 's';
-      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
-    });
-    const els = $$('main > section:not(#hero) [data-reveal], main > section:not(#hero) .split, [data-reveal-card]');
+    const els = $$('main > section [data-reveal], main > section .split, [data-reveal-card]');
     if (!io) { els.forEach((el) => el.classList.add('in')); return; }
     els.forEach((el) => io.observe(el));
   });
@@ -1182,7 +1275,6 @@
     onTick((t, now) => {
       if (!glAlive) return;
       resizeIfNeeded();
-      if (!introStart) introStart = now;
 
       const m = state.mouse;
       const tx = finePointer ? m.x : Math.sin(t * 0.35) * 0.35;
@@ -1193,7 +1285,10 @@
       m.sv = lerp(m.sv, finePointer ? m.v : 0.5 + ty * 0.3, 0.08);
 
       const sy = state.scrollY;
-      const heroP = clamp(sy / (H * 0.9), 0, 1);
+      const sr = slot.getBoundingClientRect();
+      // 0 while the logo sits in the lower part of the screen, 1 once it has scrolled well past the top
+      const heroP = clamp((H * 0.3 - sr.top) / (H * 0.9), 0, 1);
+      const slotOnScreen = sr.top < H && sr.bottom > -H * 0.5;
 
       // the live video shows in the halftone field only while it is playing
       const vOn = videoTex && !video.paused && video.readyState >= 2 ? 1 : 0;
@@ -1205,7 +1300,8 @@
       uniforms.uMouse.value.set(m.su, m.sv);
 
       if (lettersOK) {
-        group.visible = heroP < 0.999;
+        group.visible = slotOnScreen && heroP < 0.999;
+        if (!introStart && sr.top < H * 0.85) introStart = now;
         fitToSlot();
         const boom = reduceMotion ? 0 : heroP * heroP * 7;
         const since = now - introStart;

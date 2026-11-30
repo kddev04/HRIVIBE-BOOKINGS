@@ -39,13 +39,14 @@
       <img src="assets/img/hrivibe-stamp.png" alt="" width="40" height="40">
       <img class="nav__word" src="assets/img/hrivibe-logo-cut.png" alt="HRIVIBE" width="897" height="250">
     </a>
-    <nav class="nav__links" aria-label="Sections">
-      <a href="#music">Music</a>
-      <a href="#live">Live</a>
-      <a href="#band">Band</a>
-      <a href="#artwork">Artwork</a>
-      <a href="#nights">Nights</a>
-      <a href="#follow">Follow</a>
+    <nav class="nav__links tabs" aria-label="Sections">
+      <a href="#top" data-tab="top" class="is-active">Home</a>
+      <a href="#music" data-tab="music">Music</a>
+      <a href="#live" data-tab="live">Live</a>
+      <a href="#band" data-tab="band">Band</a>
+      <a href="#artwork" data-tab="artwork">Artwork</a>
+      <a href="#nights" data-tab="nights">Nights</a>
+      <a href="#follow" data-tab="follow">Follow</a>
     </nav>
     <a class="pill pill--acid nav__book" href="#book">Book us</a>
     <button class="nav__menu" id="menuBtn" type="button" aria-expanded="false" aria-controls="mobileMenu">
@@ -63,7 +64,88 @@
     <a href="#book">Book us</a>
   </div>
 
-  <main id="top">
+  <main>
+    <!-- ===== BILLBOARD (streaming-style intro) ===== -->
+    <section class="bb" id="top" data-mood="night" aria-labelledby="bbTitle">
+      <nav class="tabs-m" aria-label="Sections">
+        <a href="#top" data-tab="top" class="is-active">Home</a>
+        <a href="#music" data-tab="music">Music</a>
+        <a href="#live" data-tab="live">Live</a>
+        <a href="#band" data-tab="band">Band</a>
+        <a href="#artwork" data-tab="artwork">Artwork</a>
+        <a href="#nights" data-tab="nights">Nights</a>
+        <a href="#follow" data-tab="follow">Follow</a>
+        <a href="#book" data-tab="book">Book</a>
+      </nav>
+
+      <div class="bb__card">
+        <div class="bb__backdrop" aria-hidden="true"></div>
+        <div class="bb__media">
+          <video class="bb__video" id="bbVideo" muted loop playsinline autoplay preload="auto" poster="assets/media/promo-poster.jpg"
+            data-src-small="assets/media/promo-540.mp4" data-src-large="assets/media/promo-960.mp4"
+            aria-label="HRIVIBE band promo: looking for a live band? Pop, rock, jazz and Bollywood for weddings, corporate parties, college and flea festivals, lounges and venues"></video>
+          <button class="bb__mute" id="bbMute" type="button" aria-pressed="false" aria-label="Unmute promo">
+            <svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+
+        <div class="bb__info">
+          <p class="bb__kind"><img src="assets/img/letters/h.png" alt="" width="17" height="32"><span>Live band</span></p>
+          <h1 class="bb__title" id="bbTitle"><img src="assets/img/hrivibe-logo-cut.png" alt="HRIVIBE" width="897" height="250"></h1>
+          <p class="bb__meta"><span>Indie rock</span><span>2026</span><span>English / Hindi</span><span>4 releases</span></p>
+          <p class="bb__syn">Hritik Dutta's band, with producer-guitarist Ashmit Narula. Pop, rock, jazz and Bollywood, played live at weddings, corporate parties, college and flea festivals, lounges and anything in between.</p>
+          <div class="bb__cta">
+            <button class="btn bb__play" id="bbPlay" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>
+              <span>Play</span>
+            </button>
+            <a class="btn bb__book" href="#book">Book the band</a>
+          </div>
+          <div class="bb__badges">
+            <span class="bb__badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12z"/></svg>Live in Hindi, English</span>
+            <button class="bb__badge" type="button" data-play="raatein-halaatein"><b>#1</b>Most played: Raatein Halaatein</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="row" aria-labelledby="rowTop">
+        <div class="row__head">
+          <h2 class="row__title" id="rowTop">Top 10 HRIVIBE songs</h2>
+          <span class="row__hint">tap for 15 seconds</span>
+          <div class="row__arrows">
+            <button class="ctrl ctrl--round" type="button" data-scroll="top10" data-dir="-1" aria-label="Scroll songs left">←</button>
+            <button class="ctrl ctrl--round" type="button" data-scroll="top10" data-dir="1" aria-label="Scroll songs right">→</button>
+          </div>
+        </div>
+        <ol class="row__track top10" id="top10"><!-- filled from TRACKS --></ol>
+      </div>
+
+      <div class="row" aria-labelledby="rowWatch">
+        <div class="row__head"><h2 class="row__title" id="rowWatch">Watch</h2></div>
+        <ul class="row__track watch">
+          <li><button class="wcard" type="button" data-watch="live">
+            <img src="assets/media/hrivibe-live-poster.jpg" alt="" width="672" height="1032" loading="lazy" style="object-position:50% 30%">
+            <span class="wcard__tag">LIVE</span>
+            <span class="wcard__t">Live take: can you guess the song?</span><span class="wcard__s">Hritik, acoustic · 0:41</span>
+          </button></li>
+          <li><button class="wcard" type="button" data-watch="mv">
+            <img src="https://i.ytimg.com/vi/xUbjenoV8HQ/hqdefault.jpg" alt="" width="480" height="360" loading="lazy">
+            <span class="wcard__tag">NEW</span>
+            <span class="wcard__t">Raatein Halaatein, music video</span><span class="wcard__s">ft. Aneri Vajani · 2025</span>
+          </button></li>
+          <li><button class="wcard" type="button" data-watch="promo">
+            <img src="assets/media/promo-poster.jpg" alt="" width="960" height="960" loading="lazy">
+            <span class="wcard__t">Band promo</span><span class="wcard__s">Weddings to festivals · 0:24</span>
+          </button></li>
+          <li><button class="wcard" type="button" data-watch="art">
+            <img src="assets/img/jam-studio.jpg" alt="" width="722" height="531" loading="lazy">
+            <span class="wcard__t">Posters, jams and covers</span><span class="wcard__s">The wall of nights</span>
+          </button></li>
+        </ul>
+      </div>
+    </section>
+
     <!-- ===== HERO ===== -->
     <section class="hero" id="hero" data-mood="night" aria-labelledby="heroTitle">
       <button class="sticker" type="button" data-play="raatein-halaatein" aria-label="Play 15 seconds of Raatein Halaatein, out now">
@@ -73,7 +155,7 @@
 
       <p class="pill pill--live hero__pill" data-reveal>Wednesday Night Live</p>
 
-      <h1 class="sr-only" id="heroTitle">HRIVIBE — Hritik Dutta</h1>
+      <h2 class="sr-only" id="heroTitle">HRIVIBE — Hritik Dutta</h2>
       <div class="hero__logo" id="logoSlot" aria-hidden="true">
         <img class="hero__logo-fallback" src="assets/img/hrivibe-logo.png" alt="">
       </div>
@@ -95,16 +177,10 @@
         <div class="hero__media" data-reveal>
           <ul class="crate" id="crate" aria-label="Every HRIVIBE release, tap one to hear 15 seconds"><!-- filled from RELEASES --></ul>
           <p class="crate__note">4 releases · 11 songs · tap a sleeve for 15 seconds</p>
-          <button class="livecard" type="button" id="heroLive" aria-label="Play the live take with sound">
-            <span class="livecard__thumb"><img src="assets/media/hrivibe-live-poster.jpg" alt="" width="88" height="88"><span>LIVE</span></span>
-            <span><span class="livecard__t">Live take: can you guess the song?</span><span class="livecard__s">Hritik, one mic, one acoustic · 0:41</span></span>
-            <span class="livecard__go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
-          </button>
         </div>
       </div>
 
-      <span class="hero__scroll" aria-hidden="true"><i></i>scroll</span>
-    </section>
+          </section>
 
     <!-- ===== TAPES ===== -->
     <div class="tapes" aria-hidden="true">
