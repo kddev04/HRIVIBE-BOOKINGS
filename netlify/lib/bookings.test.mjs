@@ -55,3 +55,44 @@ test('admin token comparison', () => {
   assert.equal(tokenMatches('', ''), false);
   assert.equal(tokenMatches(undefined, 'x'), false);
 });
+
+import { applyUpdate, normaliseLineup } from './bookings.mjs';
+
+test('public form cannot pick its source, status or notes', () => {
+  const v = validateBooking({ name: 'A', source: 'call', status: 'confirmed', notes: 'x', id: 'myown-id-123' }, now);
+  assert.deepEqual([v.record.source, v.record.status, v.record.notes], ['website', 'new', '']);
+  assert.notEqual(v.record.id, 'myown-id-123');
+});
+
+test('the app (trusted) can log a call with its own id and the template fields', () => {
+  const v = validateBooking({
+    id: 'app-1a2b3c', name: 'Riya', source: 'call', status: 'tentative', date: '2026-12-11', time: '19:30',
+    attendees: '150', type: 'Wedding / sangeet', genre: 'Bollywood rock', venue: 'Lawns, Baner', duration: '2 hours', lineup: '3 piece',
+  }, now, { trusted: true });
+  assert.equal(v.ok, true);
+  assert.deepEqual([v.record.id, v.record.source, v.record.status, v.record.lineup], ['app-1a2b3c', 'call', 'tentative', 'Three-piece']);
+  assert.equal(v.record.venue, 'Lawns, Baner');
+});
+
+test('rejects a malformed time', () => {
+  const v = validateBooking({ name: 'A', time: '7pm' }, now, { trusted: true });
+  assert.deepEqual([v.ok, v.status], [false, 400]);
+});
+
+test('line-up wording from the reply template maps onto the four line-ups', () => {
+  assert.equal(normaliseLineup('solo performance'), 'Solo (1 piece, acoustic)');
+  assert.equal(normaliseLineup('2 piece band'), 'Duo (2 piece)');
+  assert.equal(normaliseLineup('3 piece band'), 'Three-piece');
+  assert.equal(normaliseLineup('4 piece band'), 'Full band');
+  assert.equal(normaliseLineup('orchestra'), '');
+});
+
+test('updates change status and fields, and keep the rest', () => {
+  const base = validateBooking({ name: 'Riya', city: 'Pune' }, now).record;
+  const u = applyUpdate(base, { status: 'confirmed', date: '2026-12-31' }, new Date('2026-12-02T00:00:00Z'));
+  assert.equal(u.ok, true);
+  assert.deepEqual([u.record.status, u.record.date, u.record.city, u.record.id], ['confirmed', '2026-12-31', 'Pune', base.id]);
+  assert.equal(u.record.updatedAt, '2026-12-02T00:00:00.000Z');
+  assert.equal(applyUpdate(base, { status: 'maybe' }).ok, false);
+  assert.equal(applyUpdate(base, { name: '' }).ok, false);
+});

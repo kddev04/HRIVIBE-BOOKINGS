@@ -9,6 +9,7 @@
 !/package.json
 !/package-lock.json
 !/website/
+!/android/
 
 node_modules/
 

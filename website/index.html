@@ -129,6 +129,11 @@
             <span class="wcard__tag">LIVE</span>
             <span class="wcard__t">Live take: can you guess the song?</span><span class="wcard__s">Hritik, acoustic · 0:41</span>
           </button></li>
+          <li><button class="wcard" type="button" data-watch="sets">
+            <img src="assets/media/samples/o-sanam.jpg" alt="" width="360" height="640" loading="lazy" style="object-position:50% 40%">
+            <span class="wcard__tag">LIVE</span>
+            <span class="wcard__t">From the stage: Hindi and English sets</span><span class="wcard__s">6 gig clips · 0:20 each</span>
+          </button></li>
           <li><button class="wcard" type="button" data-watch="mv">
             <img src="https://i.ytimg.com/vi/xUbjenoV8HQ/hqdefault.jpg" alt="" width="480" height="360" loading="lazy">
             <span class="wcard__tag">NEW</span>
@@ -300,6 +305,21 @@
           </div>
         </div>
         <span class="player__label">Hritik / HRIVIBE — live take</span>
+      </div>
+
+      <div class="sets" id="sets" aria-labelledby="setsTitle">
+        <div class="sets__head">
+          <div>
+            <h3 class="sets__title" id="setsTitle">From the stage</h3>
+            <p class="sets__sub">Hindi and English sets, cut from real gigs. Tap one to hear 20 seconds.</p>
+          </div>
+          <div class="sets__filter" role="group" aria-label="Show sets in">
+            <button type="button" data-lang="all" aria-pressed="true">All</button>
+            <button type="button" data-lang="hi" aria-pressed="false">Hindi</button>
+            <button type="button" data-lang="en" aria-pressed="false">English</button>
+          </div>
+        </div>
+        <ul class="sets__row" id="setsRow"><!-- filled from SETS --></ul>
       </div>
     </section>
 

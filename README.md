@@ -54,7 +54,34 @@ Code: `netlify/functions/` (handlers) and `netlify/lib/bookings.mjs` (validation
 
 **One-time setup in Netlify:** Site configuration → Environment variables → add `BOOKINGS_ADMIN_TOKEN` with a long random value. The export stays disabled until it is set. Then open `https://<your-site>/api/bookings.csv?token=<that value>` to download the sheet.
 
+The Android app uses a second, token-protected endpoint:
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/bookings` | Every record as JSON, newest first. |
+| `POST /api/bookings` | Add a record from a call, WhatsApp, Instagram or email (the app sends its own id, so retries never duplicate). |
+| `PATCH /api/bookings/:id` | Change fields or status: `new`, `replied`, `tentative`, `confirmed`, `done`, `declined`. |
+| `DELETE /api/bookings/:id` | Remove a record. |
+
+PATCH and DELETE also accept `POST` with `X-HTTP-Method-Override`, because Android's `HttpURLConnection` can't send PATCH.
+
+## HRIVIBE Desk (Android app)
+
+`android/` is the artist's booking app. It follows the whiteboard: **E**mail, **W**hatsApp (groups and DMs), **I**nstagram DMs and **C**alls all feed one central list.
+
+- **Calls:** when a call connects, an HRIVIBE bubble floats over the call screen. Tap it and talk for the length you picked (15, 30, 45 or 60 s). The words appear live, and the date, time, crowd, occasion, genre, venue, duration and line-up fill in as you speak. A "Was that a booking?" prompt also appears after every call. Android gives the microphone to the call itself, so mid-call capture works best on speaker. Right after hanging up, it always works.
+- **WhatsApp and Instagram DMs:** a clear booking ask (or a softer one with a date, or from a number not in contacts) gets the details template back through the notification's own reply box, at most once per person every 3 days. A friend's "party tonight?" doesn't. When they answer, empty fields are filled in. A value that disagrees with what's already there (a new date, say) is never applied by itself: the notification offers **Use Sun 20 Dec** instead.
+- **WhatsApp groups ("group manager"):** a lead is logged when Hritik is mentioned (by name or @) with a date or booking talk, or when someone clearly asks to book. The app never replies inside a group.
+- **Gmail:** booking emails become E leads. There's no auto-reply.
+- **Website:** form enquiries come in through the central list. The app checks every 30 minutes and notifies Hritik.
+- **Hritik decides:** nothing becomes △ on hold or ✸ confirmed without his tap. Lead notifications have one-tap **Hold**, **Confirm** and **Reply: date open / date taken** buttons. Before holding or confirming, the app checks the calendar and refuses to double-book unless he says so.
+- **Calendar:** month grid marked like the board: ○ enquiry, △ date on hold, ✸ confirmed, with E / W / I / C letters under each date.
+- **Reminders:** the day before a gig, three hours before it, and a follow-up 24 h after an enquiry that hasn't moved.
+- **Sync:** Setup → Central bookings list → site address + the `BOOKINGS_ADMIN_TOKEN` value.
+
+Build: open `android/` in Android Studio, or run `gradlew assembleRelease` (JDK 17+). Parser tests: `gradlew testDebugUnitTest`. The release APK is signed with the local debug key so it can be sideloaded. On Android 13+, a sideloaded app needs **App info → ⋮ → Allow restricted settings** before notification access can be switched on.
+
 ## Roadmap
 
-- Booking scanner: read enquiries arriving on WhatsApp (WhatsApp Cloud API webhook → a Netlify Function) and email (a scheduled Netlify Function), parse them, and add them to the same `bookings` store.
+- Email: a scheduled Netlify Function that reads the booking inbox into the same store (the phone already logs Gmail notifications).
 - Optional: mirror the store into a Google Sheet for live editing.

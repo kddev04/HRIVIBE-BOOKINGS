@@ -2,16 +2,13 @@
 // Protected by the BOOKINGS_ADMIN_TOKEN environment variable (set it in Netlify:
 // Site configuration -> Environment variables). Send it as ?token=... or a Bearer header.
 import { getStore } from '@netlify/blobs';
-import { toCsv, tokenMatches } from '../lib/bookings.mjs';
+import { toCsv, tokenFrom, tokenMatches } from '../lib/bookings.mjs';
 
 export default async (req) => {
   const expected = process.env.BOOKINGS_ADMIN_TOKEN || '';
   if (!expected) return new Response('Export disabled: set BOOKINGS_ADMIN_TOKEN in Netlify first.', { status: 503 });
 
-  const url = new URL(req.url);
-  const auth = req.headers.get('authorization') || '';
-  const given = url.searchParams.get('token') || (auth.startsWith('Bearer ') ? auth.slice(7) : '');
-  if (!tokenMatches(given, expected)) return new Response('Not allowed', { status: 401 });
+  if (!tokenMatches(tokenFrom(req), expected)) return new Response('Not allowed', { status: 401 });
 
   const store = getStore('bookings');
   const { blobs } = await store.list();

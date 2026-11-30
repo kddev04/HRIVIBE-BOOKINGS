@@ -159,6 +159,10 @@
   }
   function muteBB() { if (bb.el && !bb.el.muted) setBBSound(false); }
 
+  /* ---------- live sets: one gig clip at a time ---------- */
+  const sets = { cur: null };
+  function pauseSets() { if (sets.cur && !sets.cur.paused) sets.cur.pause(); }
+
   const media = { el: null, trackId: null };
   const np = {
     box: $('#np'), cover: $('#npCover'), title: $('#npTitle'), sub: $('#npSub'),
@@ -224,6 +228,7 @@
     pauseMV();
     mutePromo();
     muteBB();
+    pauseSets();
     $$('.is-done').forEach((el) => el.classList.remove('is-done'));
     media.trackId = id;
     media.el = snd;
@@ -298,6 +303,7 @@
     pauseMV();
     mutePromo();
     muteBB();
+    pauseSets();
     media.el = video;
     video.muted = false;
     connect(video);
@@ -342,6 +348,7 @@
       stopSnippet();
       mutePromo();
       muteBB();
+      pauseSets();
       npHide(0);
       const f = doc.createElement('iframe');
       f.src = 'https://www.youtube-nocookie.com/embed/xUbjenoV8HQ?autoplay=1&rel=0&playsinline=1&enablejsapi=1';
@@ -384,6 +391,7 @@
         stopSnippet();
         pauseMV();
         muteBB();
+        pauseSets();
         npHide(0);
         load();
         v.muted = false;
@@ -572,6 +580,7 @@
       stopSnippet();
       pauseMV();
       mutePromo();
+      pauseSets();
       npHide(0);
       if (restart) { try { v.currentTime = 0; } catch (e) { /* not ready */ } }
       setBBSound(true);
@@ -609,6 +618,70 @@
       else if (w === 'mv') { go('#mv'); const mb = $('#mvPlay'); if (mb) mb.click(); }
       else if (w === 'promo') { go('.bb__card'); $('#bbPlay').click(); }
       else if (w === 'art') { go('#artwork'); }
+      else if (w === 'sets') { go('#sets'); }
+    }));
+  });
+
+  safe('sets', () => {
+    const SETS = [
+      { id: 'o-sanam', lang: 'hi', title: 'O Sanam', sub: 'Bollywood rock' },
+      { id: 'agar-tum-saath-ho', lang: 'hi', title: 'Agar Tum Saath Ho', sub: 'Rock version · festival crowd' },
+      { id: 'kyu-chalti-hai-pavan', lang: 'hi', title: 'Kyu Chalti Hai Pavan', sub: 'Bollywood rock' },
+      { id: 'hotel-california', lang: 'en', title: 'Hotel California', sub: 'Classic rock' },
+      { id: 'yellow', lang: 'en', title: 'Yellow', sub: 'Rock' },
+      { id: 'summer-of-69', lang: 'en', title: 'Summer of 69', sub: 'Duo set' },
+    ];
+    const LANG = { hi: 'Hindi', en: 'English' };
+    const row = $('#setsRow');
+    if (!row) return;
+    row.innerHTML = SETS.map((s) =>
+      '<li class="set" data-lang="' + s.lang + '">' +
+      '<button class="set__btn" type="button" data-set="' + s.id + '" aria-pressed="false" aria-label="Play ' + esc(s.title) + ', ' + LANG[s.lang] + ' set, 20 seconds">' +
+      '<video class="set__v" poster="assets/media/samples/' + s.id + '.jpg" preload="none" playsinline></video>' +
+      '<span class="set__lang">' + LANG[s.lang] + '</span>' +
+      '<span class="set__p" aria-hidden="true">' + icons + '</span>' +
+      '<span class="set__bar" aria-hidden="true"></span>' +
+      '</button>' +
+      '<span class="set__t">' + esc(s.title) + '</span><span class="set__s">' + esc(s.sub) + ' · live</span>' +
+      '</li>'
+    ).join('');
+
+    const mark = (btn, on) => { btn.classList.toggle('is-playing', on); btn.setAttribute('aria-pressed', String(on)); };
+    $$('.set__btn', row).forEach((btn) => {
+      const v = $('video', btn);
+      v.addEventListener('pause', () => mark(btn, false));
+      v.addEventListener('play', () => mark(btn, true));
+      v.addEventListener('ended', () => { mark(btn, false); btn.style.setProperty('--p', '0'); });
+      v.addEventListener('timeupdate', () => btn.style.setProperty('--p', v.duration ? (v.currentTime / v.duration).toFixed(3) : '0'));
+      btn.addEventListener('click', () => {
+        if (sets.cur === v && !v.paused) { v.pause(); return; }
+        if (!video.paused) video.pause();
+        stopSnippet();
+        pauseMV();
+        mutePromo();
+        muteBB();
+        pauseSets();
+        npHide(0);
+        if (!v.src) v.src = 'assets/media/samples/' + btn.getAttribute('data-set') + '.mp4';
+        sets.cur = v;
+        connect(v);
+        const p = v.play();
+        if (p && p.catch) p.catch(() => mark(btn, false));
+      });
+    });
+
+    // keep a clip from playing on after it scrolls away
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver((es) => { if (!es[0].isIntersecting) pauseSets(); }, { threshold: 0 }).observe(row);
+    }
+
+    const filters = $$('[data-lang]', $('.sets__filter'));
+    filters.forEach((b) => b.addEventListener('click', () => {
+      const lang = b.getAttribute('data-lang');
+      filters.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      $$('.set', row).forEach((li) => { li.hidden = lang !== 'all' && li.getAttribute('data-lang') !== lang; });
+      if (sets.cur && sets.cur.closest('.set').hidden) pauseSets();
+      row.scrollTo({ left: 0 });
     }));
   });
 
