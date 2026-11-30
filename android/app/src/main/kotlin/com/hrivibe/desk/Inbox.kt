@@ -25,6 +25,9 @@ class Incoming(
     val text: String,
     val group: String?,
     val reply: Notification.Action?,
+    /** Email only: the sender's address (when Gmail shares it) and the subject line. */
+    val address: String? = null,
+    val subject: String = "",
 ) {
     val key get() = "$channel|${group.orEmpty()}|$sender"
 }
@@ -77,9 +80,11 @@ object Inbox {
         val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
 
         if (channel == "email") {
-            // Gmail: the title is the sender, the big text is "subject \n snippet"
-            val body = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
-            return listOfNotNull(clean("email", title, body, null, null))
+            // Gmail: the title is the sender, the text is the subject, the big text is "subject \n snippet"
+            val subject = ex.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty().trim()
+            val body = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: subject).toString()
+            val m = clean("email", title, body, null, null) ?: return emptyList()
+            return listOf(Incoming("email", m.sender, m.text, null, null, emailOf(ex), subject))
         }
 
         @Suppress("DEPRECATION")
@@ -123,8 +128,16 @@ object Inbox {
         return out
     }
 
+    /** Gmail lists the sender as a mailto: person on the notification. */
+    @Suppress("DEPRECATION")
+    private fun emailOf(ex: Bundle): String? {
+        val uris = runCatching { ex.getParcelableArrayList<Person>(Notification.EXTRA_PEOPLE_LIST)?.mapNotNull { it.uri } }.getOrNull().orEmpty() +
+            (ex.getStringArray(Notification.EXTRA_PEOPLE)?.toList() ?: emptyList())
+        return uris.firstOrNull { it.startsWith("mailto:") }?.removePrefix("mailto:")?.substringBefore('?')?.trim()?.takeIf { Actions.isEmail(it) }
+    }
+
     private fun clean(channel: String, rawSender: String, rawText: String, group: String?, reply: Notification.Action?): Incoming? {
-        val sender = rawSender.replace(Regex("\\s*\\(\\d+ messages?\\)$"), "").removePrefix("~").trim()
+        val sender = rawSender.replace(Regex("\\s*\\(\\d+(?: messages?)?\\)$"), "").removePrefix("~").trim()
         val text = rawText.trim()
         if (text.isBlank() || sender.isBlank() || sender.equals("You", ignoreCase = true)) return null
         if (Regex("^\\d+ new messages?$", RegexOption.IGNORE_CASE).matches(text)) return null
@@ -160,14 +173,15 @@ object Inbox {
             else if (k in CHECKED && !open[k].equals(v, ignoreCase = true)) proposed[k] = v
         }
         Store.save(open)
-        if (filled.isEmpty() && proposed.isEmpty()) return
-        val lines = mutableListOf(listOf(open.whenText(), open.summary()).filter { it.isNotBlank() }.joinToString(" · "))
+        val issue = Parser.dateIssue(m.text)
+        if (filled.isEmpty() && proposed.isEmpty() && issue == null) return
+        val lines = mutableListOf(Notify.digest(open).ifBlank { "No date yet" })
         if (proposed.isNotEmpty()) lines += "They now say " + proposed.map { (k, v) -> "$k ${pretty(k, v)}" }.joinToString(", ") + ". Not changed yet."
         val missing = open.missing()
         lines += if (missing.isNotEmpty()) "Still to ask: ${missing.joinToString(", ")}" else "Everything the template asks for is in."
         Notify.lead(ctx, open,
             title ?: if (proposed.isNotEmpty()) "${open.title} changed details" else "${open.title} sent details",
-            lines.joinToString("\n"), proposed)
+            lines.joinToString("\n"), proposed, issue)
     }
 
     private fun pretty(k: String, v: String) =
@@ -185,7 +199,7 @@ object Inbox {
         val newNumber = looksLikePhone(m.sender)
         val strong = Replies.isStrongIntent(m.text)
         val soft = Replies.isBookingIntent(m.text)
-        val hasDate = "date" in fields
+        val hasDate = "date" in fields || Parser.dateIssue(m.text) != null
         if (!(details || strong || (soft && (hasDate || newNumber)) || (newNumber && hasDate))) return
 
         val b = Booking.create(m.channel)
@@ -208,11 +222,13 @@ object Inbox {
                 if (!sendReply(ctx, reply, body)) Store.get(b.id)?.let { it.status = "new"; Store.save(it) }
             }, 2500)
             Notify.lead(ctx, b, "Replied to ${b.title} on ${channel(m.channel).label}",
-                "Sent the details template. They said: ${m.text.take(120)}")
+                listOf(Notify.digest(b), "Sent the details template. They said: ${m.text.take(120)}").filter { it.isNotBlank() }.joinToString("\n"),
+                issue = Parser.dateIssue(m.text))
         } else {
             Store.save(b)
-            Notify.lead(ctx, b, "New enquiry from ${b.title}",
-                listOf(m.text.take(160), if (hasDate) b.whenText() else "").filter { it.isNotBlank() }.joinToString("\n"))
+            Notify.lead(ctx, b, "New enquiry from ${b.title} on ${channel(m.channel).label}",
+                listOf(Notify.digest(b), "“${m.text.take(160)}”").filter { it.isNotBlank() }.joinToString("\n"),
+                issue = Parser.dateIssue(m.text))
         }
     }
 
@@ -241,22 +257,27 @@ object Inbox {
         b["msg"] = m.text.take(1500)
         fields.forEach { (k, v) -> if (k != "name") b[k] = v }
         Store.save(b)
-        Notify.lead(ctx, b, where, "${m.sender}: ${m.text.take(160)}")
+        Notify.lead(ctx, b, where, listOf(Notify.digest(b), "${m.sender}: ${m.text.take(160)}").filter { it.isNotBlank() }.joinToString("\n"),
+            issue = Parser.dateIssue(m.text))
     }
 
     private fun handleEmail(ctx: Context, m: Incoming) {
+        val contact = m.address ?: m.sender
+        if (Replies.isPromo(m.text, contact)) return
         val fields = Parser.parse(m.text)
-        val open = Store.findOpenLead("email", m.sender)
+        val open = Store.findOpenLead("email", contact)
         if (open != null) return fillLead(ctx, open, m, fields, "Email from ${open.title}")
-        val soft = Replies.isBookingIntent(m.text)
-        if (!(Replies.looksLikeDetails(m.text) || Replies.isStrongIntent(m.text) || (soft && "date" in fields))) return
+        if (!Replies.isEmailEnquiry(m.text, "date" in fields || Parser.dateIssue(m.text) != null)) return
         val b = Booking.create("email")
-        b["contact"] = m.sender
+        b["contact"] = contact
         b["name"] = m.sender
         fields.forEach { (k, v) -> if (k != "name") b[k] = v }
+        if (m.subject.isNotBlank()) b["notes"] = "Subject: ${m.subject.take(140)}"
         b["msg"] = m.text.take(1500)
         Store.save(b)
-        Notify.lead(ctx, b, "Booking email from ${b.title}", m.text.take(200))
+        Notify.lead(ctx, b, "Booking email from ${b.title}",
+            listOf(Notify.digest(b), m.text.take(200)).filter { it.isNotBlank() }.joinToString("\n"),
+            issue = Parser.dateIssue(m.text))
     }
 
     fun looksLikePhone(s: String) = Regex("^[+\\d][\\d\\s()-]{6,}$").matches(s.trim())
@@ -295,7 +316,7 @@ object Sim {
     const val SENDER = "Riya Shah (test)"
 
     /** [group] set = a pretend WhatsApp group message from [sender]. */
-    fun post(ctx: Context, text: String, sender: String = SENDER, group: String? = null) {
+    fun post(ctx: Context, text: String, sender: String = SENDER, group: String? = null, channel: String = "whatsapp") {
         val them = Person.Builder().setName(sender).build()
         val me = Person.Builder().setName("You").build()
         val style = Notification.MessagingStyle(me).addMessage(text, System.currentTimeMillis(), them)
@@ -310,7 +331,7 @@ object Sim {
             .setContentText(text)
             .setStyle(style)
             .addAction(action)
-            .addExtras(Bundle().apply { putBoolean(EXTRA, true); putString(EXTRA_CHANNEL, "whatsapp") })
+            .addExtras(Bundle().apply { putBoolean(EXTRA, true); putString(EXTRA_CHANNEL, channel) })
             .setAutoCancel(true)
             .build()
         Notify.post(ctx, 7700 + (text.hashCode() and 0xff), n)

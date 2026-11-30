@@ -183,6 +183,14 @@ class MainActivity : Activity() {
             c.put(text("Finish setup: $left ${if (left == 1) "switch" else "switches"} left", 16f, C.BONE, MEDIUM))
             c.put(text("Auto-replies and the call bubble need Android permissions.", 14f, C.DIM), top = 2)
         }
+        if (Prefs.token.isBlank()) {
+            val c = col.put(card().apply {
+                background = ripple(rounded(C.PANEL, dp(14).toFloat(), dp(1), C.GOLD))
+                setOnClickListener { tab = 3; render() }
+            }, top = 14)
+            c.put(text("Connect the central bookings list", 16f, C.BONE, MEDIUM))
+            c.put(text("Website enquiries and a backup of everything. Tap, then paste the admin token.", 14f, C.DIM), top = 2)
+        }
         return scroll
     }
 
@@ -276,6 +284,8 @@ class MainActivity : Activity() {
         val (scroll, col) = page()
         col.put(display("Setup", 34f))
         col.put(text("Five switches and the app runs on its own.", 16f, C.BONE2), top = 4)
+        // not connected yet: this is the step people look for, so it goes first
+        if (Prefs.token.isBlank()) syncSection(col)
 
         fun permRow(title: String, why: String, on: Boolean, action: () -> Unit) {
             val c = col.put(card(), top = 10)
@@ -348,19 +358,7 @@ class MainActivity : Activity() {
         listOf(15, 30, 45, 60).forEach { s -> lens.put(chip("${s}s", Prefs.listenSeconds == s) { Prefs.listenSeconds = s; render() }, WRAP, WRAP, end = 8) }
         col.put(text("Android gives the microphone to the phone call. If the bubble can't hear you mid-call, put the call on speaker, or tap Note it right after you hang up.", 14f, C.DIM), top = 10)
 
-        // sync
-        col.put(label("Central bookings list"), top = 28)
-        col.put(text("The same list the website form fills. Needs the BOOKINGS_ADMIN_TOKEN value from Netlify.", 14f, C.DIM), top = 2)
-        val site = col.put(field(Prefs.siteUrl, "https://your-site.netlify.app").apply { inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI }, top = 8)
-        val token = col.put(field(Prefs.token, "Admin token", password = true), top = 8)
-        val syncStatus: TextView = text(Prefs.syncStatus.ifBlank { "Not synced yet." }, 14f, C.DIM)
-        col.put(button("Save and sync now", primary = true) {
-            Prefs.siteUrl = site.text.toString().trim()
-            Prefs.token = token.text.toString().trim()
-            syncStatus.text = "Syncing…"
-            Sync.run(this) { syncStatus.text = it }
-        }, top = 10)
-        col.put(syncStatus, top = 8)
+        if (Prefs.token.isNotBlank()) syncSection(col)
 
         // try it
         col.put(label("Try it without a real customer"), top = 28)
@@ -378,8 +376,46 @@ class MainActivity : Activity() {
             Sim.post(this, "@Hritik are you free on 31 Dec for the Lonavala NYE party? Need a 4 piece band", "Aman (test)", "Event Managers Pune (test)")
         }, top = 8)
         col.put(button("5. Pretend a call just ended") { Notify.afterCall(this, "+91 98765 43210") }, top = 8)
+        col.put(button("6. Pretend an Instagram DM") {
+            Sim.post(this, "hey! are you available for our college fest on 14th Feb 2027? what's your fee for a full band", "nmims.fest (test)", channel = "instagram")
+        }, top = 8)
+        col.put(button("7. Pretend a booking email") {
+            Sim.post(this, "Booking enquiry: annual dinner, Dubai\nHi Hritik, we'd love a 4 piece band (Bollywood + English covers) for our annual dinner on 6 March 2027 at 8pm, around 300 guests, JW Marriott Marquis Dubai.",
+                "Events Desk (test)", channel = "email")
+        }, top = 8)
+        col.put(button("8. Pretend someone gives two dates") {
+            Sim.post(this, "Hi, need a band for my brother's wedding, can you do 19th or 20th Dec?", "Kabir (test)")
+        }, top = 8)
         if (Prefs.simLastReply.isNotBlank()) col.put(text("Last auto-reply sent:\n${Prefs.simLastReply}", 14f, C.BONE2), top = 10)
         return scroll
+    }
+
+    /** Site address + the BOOKINGS_ADMIN_TOKEN value, so the phone and the website share one list. */
+    private fun syncSection(col: LinearLayout) {
+        val c = col.put(card().apply {
+            background = rounded(C.PANEL, dp(14).toFloat(), dp(1), if (Prefs.token.isBlank()) C.GOLD else C.LINE)
+        }, top = 18)
+        c.put(text("Central bookings list", 18f, C.BONE, MEDIUM))
+        c.put(text("Connects this phone to the website's list, so website enquiries show up here and everything is backed up. " +
+            "Paste the BOOKINGS_ADMIN_TOKEN value that was set in Netlify.", 14f, C.DIM), top = 4)
+        val site = c.put(field(Prefs.siteUrl, "https://your-site.netlify.app").apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }, top = 10)
+        val tokenRow = c.put(hbox(), top = 8)
+        val token = tokenRow.put(field(Prefs.token, "Admin token", password = true), 0, WRAP, weight = 1f, end = 8)
+        tokenRow.put(button("Paste") {
+            val clip = getSystemService(android.content.ClipboardManager::class.java)?.primaryClip
+            val v = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
+            if (v.isBlank()) toast("Nothing copied yet") else token.setText(v)
+        }, WRAP, WRAP)
+        val syncStatus: TextView = text(Prefs.syncStatus.ifBlank { "Not connected yet." }, 14f, C.DIM)
+        c.put(button("Save and sync now", primary = true) {
+            Prefs.siteUrl = site.text.toString().trim()
+            Prefs.token = token.text.toString().trim()
+            syncStatus.text = "Syncing…"
+            Sync.run(this) { syncStatus.text = it }
+        }, top = 10)
+        c.put(syncStatus, top = 8)
     }
 
     private fun toast(s: String) = android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_SHORT).show()

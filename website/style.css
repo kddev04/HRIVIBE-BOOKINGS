@@ -1844,7 +1844,7 @@ fieldset.field { margin: 0; padding: 0; border: 0; min-width: 0; }
   border-radius: 999px;
   background: rgba(12, 11, 13, .35);
 }
-.promo__genres li:first-child { background: var(--bone); color: var(--ink); border-color: var(--bone); }
+.promo__genres li:nth-child(-n+2) { background: var(--bone); color: var(--ink); border-color: var(--bone); }
 .promo__events { margin-top: 12px; }
 .promo__events li {
   font-weight: 600;

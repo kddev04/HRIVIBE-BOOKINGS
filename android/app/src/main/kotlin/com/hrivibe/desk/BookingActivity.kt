@@ -99,10 +99,12 @@ class BookingActivity : Activity() {
                 else "${Actions.shortDate(d)} is free on your calendar.", 15f, if (clash != null) C.EMBER else C.BONE, MEDIUM))
             val row = box.put(hbox(), top = 10)
             if (clash == null) {
-                row.put(button("Hold ${Actions.shortDate(d)}") { setStatus("tentative") }, 0, WRAP, weight = 1.3f, end = 8)
-                row.put(button("Confirm", primary = true) { setStatus("confirmed") }, 0, WRAP, weight = 1f)
+                row.put(button("Confirm ${Actions.shortDate(d)}", primary = true) { setStatus("confirmed") }, 0, WRAP, weight = 1.6f, end = 8)
+                row.put(button("Hold") { setStatus("tentative") }, 0, WRAP, weight = 1f)
             }
-            box.put(button(if (clash != null) "Tell them it's taken" else "Tell them it's open") { answerDate(phone) }, MATCH, WRAP, top = 8)
+            val row2 = box.put(hbox(), top = 8)
+            row2.put(button("Decline") { setStatus("declined") }, 0, WRAP, weight = 1f, end = 8)
+            row2.put(button(if (clash != null) "Tell them it's taken" else "Tell them it's open") { answerDate(phone) }, 0, WRAP, weight = 1.6f)
         }
 
         val missing = b.missing()
@@ -169,7 +171,7 @@ class BookingActivity : Activity() {
             }
         }
         b.status = s; edited = true; renderStatus()
-        if (s == "tentative" || s == "confirmed") { save(quiet = true); build() }
+        if (s == "tentative" || s == "confirmed" || s == "declined") { save(quiet = true); build() }
     }
 
     /** "Date open" / "date taken" answer, through WhatsApp for a number, or the share sheet otherwise. */
@@ -217,15 +219,7 @@ class BookingActivity : Activity() {
     }
 
     /** Digits for wa.me, with India's 91 added to a bare 10-digit number. */
-    private fun phoneDigits(s: String): String? {
-        if (!Inbox.looksLikePhone(s)) return null
-        val d = s.filter { it.isDigit() }
-        return when {
-            d.length == 10 -> "91$d"
-            d.length in 11..15 -> d.trimStart('0')
-            else -> null
-        }
-    }
+    private fun phoneDigits(s: String): String? = Actions.waNumber(s)
 
     private fun sendTemplate(phone: String?) {
         collect()

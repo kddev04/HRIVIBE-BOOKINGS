@@ -95,8 +95,8 @@ object Store {
     }
 
     /** Other gigs already on hold or confirmed for the same date. */
-    @Synchronized fun clashes(b: Booking): List<Booking> {
-        val d = b.localDate ?: return emptyList()
+    @Synchronized fun clashes(b: Booking, on: java.time.LocalDate? = b.localDate): List<Booking> {
+        val d = on ?: return emptyList()
         return items.filter { it.id != b.id && it.isBooked && it.localDate == d }.map { it.copy() }
     }
 

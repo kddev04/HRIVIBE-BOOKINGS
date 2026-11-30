@@ -3,6 +3,7 @@ package com.hrivibe.desk
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
@@ -30,6 +31,10 @@ object Parser {
         if ("duration" !in out) findDuration(t)?.let { out["duration"] = it }
         if ("lineup" !in out) findLineup(t)?.let { out["lineup"] = it }
         if ("name" !in out) findName(rest)?.let { out["name"] = it }
+        // a date only goes in when the whole message agrees on one (no "19th or 20th", no Saturday that isn't)
+        val whole = dates(normalise(raw), today)
+        if (whole.issue != null) out.remove("date")
+        else if ("date" !in out) whole.picked?.let { out["date"] = it.toString() }
         return out
     }
 
@@ -115,33 +120,115 @@ object Parser {
         "jan" to 1, "feb" to 2, "mar" to 3, "apr" to 4, "may" to 5, "jun" to 6,
         "jul" to 7, "aug" to 8, "sep" to 9, "oct" to 10, "nov" to 11, "dec" to 12,
     )
-    private val ISO = Regex("\\b(\\d{4})-(\\d{2})-(\\d{2})\\b")
-    private val DAY_MONTH = Regex("\\b(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:of\\s+)?$MON\\b,?\\s*(\\d{4})?")
-    private val MONTH_DAY = Regex("\\b$MON\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b,?\\s*(\\d{4})?")
-    private val DAY_ONLY = Regex("\\b(?:on\\s+(?:the\\s+)?|the\\s+)(\\d{1,2})(?:st|nd|rd|th)\\b(?!\\s+(?:time|floor|set|song|half))")
-    private val NUMERIC = Regex("\\b(\\d{1,2})[/-](\\d{1,2})(?:[/-](\\d{2,4}))?\\b")
-    private val WEEKDAY = Regex("\\b(?:(this|next|coming)\\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b")
+    private const val ORD = "(?:st|nd|rd|th)?"
+    private const val YEAR = ",?\\s*'?(\\d{4})?"
+    // "may" is also a verb: "2 may be late"
+    private const val NOT_VERB = "(?!\\s+(?:be|have|not|need|want|come|go|i|we)\\b)"
+    // what makes a number a count, an amount or a time rather than a day
+    private const val NOT_A_DAY =
+        "(?!\\s*(?:am|pm|hours?|hrs?|ghante|ghanta|minutes?|mins?|people|persons|log|guests|pax|piece|members|songs?|sets?|k\\b|lakhs?|lacs?|thousand|%|baje|o'?\\s?clock)|[:.]\\d)"
+    private const val SEP = "\\s*(?:-|to|or|and|&|/|,)\\s*"
 
-    fun findDate(t: String, today: LocalDate): LocalDate? {
-        ISO.find(t)?.let { m -> make(m.int(1), m.int(2), m.int(3))?.let { return it } }
-        DAY_MONTH.find(t)?.let { m -> resolve(m.int(1), month(m.groupValues[2]), m.groupValues[3], today)?.let { return it } }
-        MONTH_DAY.find(t)?.let { m -> resolve(m.int(2), month(m.groupValues[1]), m.groupValues[3], today)?.let { return it } }
-        DAY_ONLY.find(t)?.let { m ->
-            val day = m.int(1)
-            val thisMonth = make(today.year, today.monthValue, day)
-            if (thisMonth != null && !thisMonth.isBefore(today)) return thisMonth
-            val next = today.plusMonths(1)
-            make(next.year, next.monthValue, day)?.let { return it }
+    private val ISO = Regex("\\b(\\d{4})-(\\d{2})-(\\d{2})\\b")
+    private val DOTTED = Regex("\\b(\\d{1,2})\\.(\\d{1,2})\\.(\\d{2,4})\\b")
+    // "19th or 20th Dec", "19-20 dec": two days, so it's Hritik's call which
+    private val LIST_DM = Regex("\\b(\\d{1,2})$ORD$SEP(\\d{1,2})$ORD\\s*(?:of\\s+)?$MON\\b$NOT_VERB$YEAR")
+    private val LIST_MD = Regex("\\b$MON\\s+(\\d{1,2})$ORD$SEP(\\d{1,2})$ORD\\b$NOT_A_DAY$YEAR")
+    private val DAY_MONTH = Regex("\\b(\\d{1,2})$ORD\\s*(?:of\\s+)?$MON\\b$NOT_VERB$YEAR")
+    private val MONTH_DAY = Regex("\\b$MON\\s+(?:the\\s+)?(\\d{1,2})$ORD\\b$NOT_A_DAY$YEAR")
+    // 19/12, 19-12-2026; not 2-3 hours, 50-60 people, 3/4 piece, rs 1-2 lakh, 24/7
+    private val NUMERIC = Regex(
+        "(?<![₹$\\d.,/:-])(?<!rs)(?<!rs\\.)(?<!rs )\\b(\\d{1,2})[/-](\\d{1,2})(?:[/-](\\d{2,4}))?\\b$NOT_A_DAY(?![/-]\\d)",
+    )
+    private val DAY_ONLY = Regex("\\b(?:on\\s+(?:the\\s+)?|the\\s+)(\\d{1,2})(?:st|nd|rd|th)\\b(?!\\s+(?:time|floor|set|song|half|anniversary|birthday))")
+    private val TARIKH = Regex("\\b(\\d{1,2})\\s*(?:tarikh|tareekh|tareek|tarik|taarikh)\\b")
+
+    private val WEEKDAYS = mapOf(
+        "monday" to DayOfWeek.MONDAY, "somvar" to DayOfWeek.MONDAY, "somwar" to DayOfWeek.MONDAY,
+        "tuesday" to DayOfWeek.TUESDAY, "mangalvar" to DayOfWeek.TUESDAY, "mangalwar" to DayOfWeek.TUESDAY,
+        "wednesday" to DayOfWeek.WEDNESDAY, "budhvar" to DayOfWeek.WEDNESDAY, "budhwar" to DayOfWeek.WEDNESDAY,
+        "thursday" to DayOfWeek.THURSDAY, "guruvar" to DayOfWeek.THURSDAY, "guruwar" to DayOfWeek.THURSDAY,
+        "friday" to DayOfWeek.FRIDAY, "shukravar" to DayOfWeek.FRIDAY, "shukrawar" to DayOfWeek.FRIDAY,
+        "saturday" to DayOfWeek.SATURDAY, "shanivar" to DayOfWeek.SATURDAY, "shaniwar" to DayOfWeek.SATURDAY,
+        "sunday" to DayOfWeek.SUNDAY, "ravivar" to DayOfWeek.SUNDAY, "raviwar" to DayOfWeek.SUNDAY, "itwar" to DayOfWeek.SUNDAY,
+    )
+    private val WEEKDAY = Regex("\\b(?:(this|next|coming)\\s+)?(${WEEKDAYS.keys.joinToString("|")})\\b")
+
+    /** Every date a message names, the one that can safely go on the calendar, and why not when there isn't one. */
+    class Dates(val picked: LocalDate?, val all: List<LocalDate>, val issue: String?)
+
+    private fun short(d: LocalDate) = d.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH))
+    private fun dayName(d: DayOfWeek) = d.name.lowercase(Locale.ENGLISH).replaceFirstChar { it.titlecase(Locale.ENGLISH) }
+
+    fun dates(t: String, today: LocalDate): Dates {
+        val found = mutableListOf<Pair<Int, LocalDate>>() // where in the text, which date
+        val taken = mutableListOf<IntRange>()
+        fun take(r: Regex, read: (MatchResult) -> List<LocalDate?>) {
+            for (m in r.findAll(t)) {
+                if (taken.any { it.first <= m.range.last && m.range.first <= it.last }) continue
+                val ds = read(m).filterNotNull()
+                if (ds.isEmpty()) continue
+                taken += m.range
+                ds.forEach { found += m.range.first to it }
+            }
         }
-        NUMERIC.find(t)?.let { m -> resolve(m.int(1), m.int(2), m.groupValues[3], today)?.let { return it } }
-        WEEKDAY.find(t)?.let { m ->
-            val dow = DayOfWeek.valueOf(m.groupValues[2].uppercase(Locale.ENGLISH))
-            return today.with(TemporalAdjusters.next(dow))
+        take(ISO) { m -> listOf(make(m.int(1), m.int(2), m.int(3))) }
+        take(DOTTED) { m -> listOf(resolve(m.int(1), m.int(2), m.groupValues[3], today)) }
+        take(LIST_DM) { m ->
+            val mo = month(m.groupValues[3])
+            listOf(resolve(m.int(1), mo, m.groupValues[4], today), resolve(m.int(2), mo, m.groupValues[4], today))
         }
-        if (Regex("\\b(day after tomorrow|parso|parson)\\b").containsMatchIn(t)) return today.plusDays(2)
-        if (Regex("\\b(tomorrow|kal)\\b").containsMatchIn(t)) return today.plusDays(1)
-        if (Regex("\\b(today|tonight|aaj)\\b").containsMatchIn(t)) return today
-        return null
+        take(LIST_MD) { m ->
+            val mo = month(m.groupValues[1])
+            listOf(resolve(m.int(2), mo, m.groupValues[4], today), resolve(m.int(3), mo, m.groupValues[4], today))
+        }
+        take(DAY_MONTH) { m -> listOf(resolve(m.int(1), month(m.groupValues[2]), m.groupValues[3], today)) }
+        take(MONTH_DAY) { m -> listOf(resolve(m.int(2), month(m.groupValues[1]), m.groupValues[3], today)) }
+        take(NUMERIC) { m ->
+            if (m.value == "24/7") emptyList()
+            // India, the Gulf and South-East Asia write day/month; 12/19 can only be month/day
+            else listOf(resolve(m.int(1), m.int(2), m.groupValues[3], today) ?: resolve(m.int(2), m.int(1), m.groupValues[3], today))
+        }
+        take(TARIKH) { m -> listOf(dayOfMonth(m.int(1), today)) }
+        take(DAY_ONLY) { m -> listOf(dayOfMonth(m.int(1), today)) }
+
+        val weekdays = WEEKDAY.findAll(t).map { WEEKDAYS.getValue(it.groupValues[2]) }.distinct().toList()
+        val all = found.sortedBy { it.first }.map { it.second }.distinct()
+        if (all.isEmpty()) {
+            // only relative words: "this saturday", "kal", "tonight"
+            val rel = weekdays.map { today.with(TemporalAdjusters.next(it)) }.ifEmpty {
+                listOfNotNull(when {
+                    Regex("\\b(day after tomorrow|parso|parson)\\b").containsMatchIn(t) -> today.plusDays(2)
+                    Regex("\\b(tomorrow|kal)\\b").containsMatchIn(t) -> today.plusDays(1)
+                    Regex("\\b(today|tonight|aaj)\\b").containsMatchIn(t) -> today
+                    else -> null
+                })
+            }
+            return if (rel.size > 1) Dates(null, rel, "They mentioned ${rel.size} days: ${rel.joinToString(" or ") { short(it) }}.")
+            else Dates(rel.firstOrNull(), rel, null)
+        }
+        if (all.size > 1) return Dates(null, all, "They mentioned ${all.size} dates: ${all.joinToString(" or ") { short(it) }}.")
+        val d = all.first()
+        if (weekdays.isNotEmpty() && d.dayOfWeek !in weekdays) {
+            return Dates(null, all, "They said ${weekdays.joinToString(" or ") { dayName(it) }}, but " +
+                "${d.format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))} is a ${dayName(d.dayOfWeek)}.")
+        }
+        if (d.isBefore(today)) return Dates(null, all, "${short(d)} ${d.year} has already passed.")
+        if (d.isAfter(today.plusYears(2))) return Dates(null, all, "${short(d)} ${d.year} is more than two years away.")
+        return Dates(d, all, null)
+    }
+
+    /** The one date to use, or null when there's none or it's unclear (see [dates] for why). */
+    fun findDate(t: String, today: LocalDate): LocalDate? = dates(t, today).picked
+
+    /** Why a message's date can't go on the calendar as-is, in plain words; null when it's clear or absent. */
+    fun dateIssue(raw: String, today: LocalDate = LocalDate.now()): String? = dates(normalise(raw), today).issue
+
+    private fun dayOfMonth(day: Int, today: LocalDate): LocalDate? {
+        val thisMonth = make(today.year, today.monthValue, day)
+        if (thisMonth != null && !thisMonth.isBefore(today)) return thisMonth
+        val next = today.plusMonths(1)
+        return make(next.year, next.monthValue, day)
     }
 
     private fun MatchResult.int(i: Int) = groupValues[i].toInt()
@@ -162,10 +249,16 @@ object Parser {
     private val EVENING = Regex("\\b(?:evening|shaam|night|raat)\\s*(?:at\\s*|ko\\s*|ke\\s*)?(\\d{1,2})(?:[:.](\\d{2}))?\\b$NOT_A_TIME")
     private val MORNING = Regex("\\b(?:morning|subah)\\s*(?:at\\s*|ko\\s*|ke\\s*)?(\\d{1,2})(?:[:.](\\d{2}))?\\b$NOT_A_TIME")
     private val OCLOCK = Regex("\\b(\\d{1,2})(?:[:.](\\d{2}))?\\s*(?:o'?\\s?clock|baje)\\b")
-    private val CLOCK = Regex("\\b(\\d{1,2})[:.](\\d{2})\\b")
-    private val AT_HOUR = Regex("\\bat\\s+(\\d{1,2})\\b(?!\\s*(?:st|nd|rd|th|people|guests|pax|hours?|hrs?|piece|members|log|[/-]))")
+    private val CLOCK = Regex("(?<![\\d./-])\\b(\\d{1,2})[:.](\\d{2})\\b(?![./-]\\d)")
+    // "7-11pm": the start takes the end's am/pm, unless it runs across noon or midnight ("11-2am")
+    private val RANGE = Regex("\\b(\\d{1,2})(?:[:.](\\d{2}))?\\s*(?:-|to|till|until)\\s*(\\d{1,2})(?:[:.]\\d{2})?\\s*(am|pm)\\b")
+    private val AT_HOUR = Regex("\\bat\\s+(\\d{1,2})\\b(?!\\s*(?:st|nd|rd|th|people|guests|pax|hours?|hrs?|piece|members|log)|[/.-]\\d)")
 
     fun findTime(t: String): LocalTime? {
+        RANGE.find(t)?.let { m ->
+            val a = m.int(1); val b = m.int(3); val ap = m.groupValues[4]
+            if (a in 1..12 && b in 1..12) return hm(a, m.min(2), if (a <= b || a == 12) ap else if (ap == "am") "pm" else "am")
+        }
         AMPM.find(t)?.let { m -> return hm(m.int(1), m.min(2), m.groupValues[3]) }
         EVENING.find(t)?.let { m -> return hm(m.int(1), m.min(2), "pm") }
         MORNING.find(t)?.let { m -> return hm(m.int(1), m.min(2), "am") }

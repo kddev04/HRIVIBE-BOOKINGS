@@ -100,6 +100,15 @@
         <receiver android:name=".SimReplyReceiver" android:exported="false" />
         <receiver android:name=".ActionReceiver" android:exported="false" />
 
+        <!-- no screen of its own: opens WhatsApp, Gmail or Instagram with the reply typed in -->
+        <activity
+            android:name=".TellActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".SyncJob"
             android:exported="false"

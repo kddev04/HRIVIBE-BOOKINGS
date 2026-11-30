@@ -94,16 +94,35 @@ object Notify {
             .build())
     }
 
-    /** An enquiry notification with one-tap buttons: use new details, reply about the date, hold, confirm. */
-    fun lead(ctx: Context, b: Booking, title: String, text: String, proposed: Map<String, String> = emptyMap()) {
-        val body = listOfNotNull(text.takeIf { it.isNotBlank() }, Actions.clashLine(b)).joinToString("\n")
+    /** One or two lines with everything picked from the chat: when, what, where, how many, line-up. */
+    fun digest(b: Booking): String {
+        val first = listOf(if (b.localDate != null) b.whenText() else "", b["type"]).filter { it.isNotBlank() }.joinToString(" · ")
+        val second = listOf(
+            b["venue"].ifBlank { b["city"] },
+            b["attendees"].let { if (it.isBlank()) "" else "$it people" },
+            b["duration"], b["lineup"],
+        ).filter { it.isNotBlank() }.joinToString(" · ")
+        return listOf(first, second).filter { it.isNotBlank() }.joinToString("\n")
+    }
+
+    /**
+     * An enquiry notification: what the app picked from the chat, anything that needs a look
+     * (two dates, a weekday that doesn't match, a clash), and Confirm <date> · Edit · Decline.
+     */
+    fun lead(ctx: Context, b: Booking, title: String, text: String, proposed: Map<String, String> = emptyMap(), issue: String? = null) {
+        val newDate = proposed["date"]?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+        val body = listOfNotNull(
+            text.takeIf { it.isNotBlank() },
+            issue?.let { "Check the date: $it" },
+            Actions.clashLine(b, newDate ?: b.localDate),
+        ).joinToString("\n")
         val nb = builder(ctx, CH_LEADS)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setContentIntent(openPI(ctx, b.id))
             .setAutoCancel(true)
-        Actions.forLead(ctx, b, proposed).forEach { nb.addAction(it) }
+        Actions.forLead(ctx, b, proposed, issue).forEach { nb.addAction(it) }
         post(ctx, b.id.hashCode(), nb.build())
     }
 }
