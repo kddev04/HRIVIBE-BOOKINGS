@@ -1,0 +1,6 @@
+# Netlify reads this when the site is connected to the GitHub repo.
+# The site is plain HTML/CSS/JS: nothing to build, publish the website/ folder as-is.
+# Cache and security headers live in website/_headers.
+[build]
+  publish = "website"
+  command = ""
