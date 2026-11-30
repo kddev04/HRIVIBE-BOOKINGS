@@ -23,7 +23,9 @@ val FIELDS = listOf(
     "msg" to "What they said",
     "notes" to "Notes",
 )
-val FIELD_KEYS = FIELDS.map { it.first }
+/** Money, edited in its own card: agreed fee, what has come in, gig costs, currency, and the budget they mentioned. */
+val MONEY_KEYS = listOf("fee", "received", "costs", "currency", "budget")
+val FIELD_KEYS = FIELDS.map { it.first } + MONEY_KEYS
 
 val LINEUPS = listOf("Solo (1 piece, acoustic)", "Duo (2 piece)", "Three-piece", "Full band")
 val EVENT_TYPES = listOf(
@@ -54,8 +56,12 @@ class Booking(
     val title: String get() = this["name"].ifBlank { this["contact"].ifBlank { "Unnamed enquiry" } }
     val localDate: LocalDate? get() = runCatching { LocalDate.parse(this["date"]) }.getOrNull()
     val localTime: LocalTime? get() = runCatching { LocalTime.parse(this["time"]) }.getOrNull()
+    /** The day the enquiry arrived, on this phone's clock (receivedAt is UTC: 4 am in India is still yesterday there). */
+    val receivedDate: LocalDate? get() = runCatching { Instant.parse(receivedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }.getOrNull()
     val isBooked: Boolean get() = status == "tentative" || status == "confirmed"
     val isGroupLead: Boolean get() = this["notes"].startsWith(GROUP_NOTE)
+    /** Made by the Setup test buttons: never synced, never counted in Money. */
+    val isTest: Boolean get() = this["name"].contains("(test)") || this["contact"].contains("(test)")
 
     fun whenText(): String {
         val d = localDate ?: return "No date yet"

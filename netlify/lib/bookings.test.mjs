@@ -96,3 +96,37 @@ test('updates change status and fields, and keep the rest', () => {
   assert.equal(applyUpdate(base, { status: 'maybe' }).ok, false);
   assert.equal(applyUpdate(base, { name: '' }).ok, false);
 });
+
+import { cleanAmount } from './bookings.mjs';
+
+test('money: the app records fee, received and costs; the public form cannot', () => {
+  const app = validateBooking({ name: 'Riya', id: 'app-1234567', fee: '45,000', received: '15000', costs: '12000.40', currency: 'inr', budget: '₹40-50k' }, new Date(), { trusted: true });
+  assert.equal(app.ok, true);
+  assert.equal(app.record.fee, '45000');
+  assert.equal(app.record.received, '15000');
+  assert.equal(app.record.costs, '12000');
+  assert.equal(app.record.currency, 'INR');
+  assert.equal(app.record.budget, '₹40-50k');
+  const pub = validateBooking({ name: 'Bot', fee: '1', received: '999999', currency: 'USD', budget: '50k' });
+  assert.equal(pub.ok, true);
+  assert.equal(pub.record.fee, '');
+  assert.equal(pub.record.received, '');
+  assert.equal(pub.record.currency, '');
+  assert.equal(pub.record.budget, '50k');
+});
+
+test('money: junk amounts and unknown currencies are dropped, updates keep the rest', () => {
+  assert.equal(cleanAmount('45k'), '');
+  assert.equal(cleanAmount('-500'), '');
+  assert.equal(cleanAmount('1,50,000'), '150000');
+  assert.equal(cleanAmount(''), '');
+  const base = { id: 'x', name: 'Riya', status: 'confirmed', fee: '45000', received: '', currency: 'INR' };
+  const r = applyUpdate(base, { received: '45000', currency: 'XYZ' });
+  assert.equal(r.record.fee, '45000');
+  assert.equal(r.record.received, '45000');
+  assert.equal(r.record.currency, '');
+});
+
+test('CSV has the money columns', () => {
+  for (const c of ['fee', 'received', 'costs', 'currency', 'budget']) assert.ok(CSV_COLUMNS.includes(c));
+});

@@ -110,6 +110,8 @@ class BookingActivity : Activity() {
         val missing = b.missing()
         if (missing.isNotEmpty() && !isNew) col.put(text("Still to ask: ${missing.joinToString(", ")}", 14f, C.GOLD), top = 14)
 
+        moneyCard(col)
+
         // fields
         for ((key, labelText) in FIELDS) {
             col.put(label(labelText), top = 16)
@@ -143,6 +145,90 @@ class BookingActivity : Activity() {
 
         setContentView(scroll)
         fitBars(scroll)
+    }
+
+    /** Fee, money in, costs, currency, and the budget they mentioned. Totals update as you type. */
+    private fun moneyCard(col: LinearLayout) {
+        val c = col.put(card().apply { background = rounded(C.PANEL, dp(14).toFloat(), dp(1), C.LINE) }, top = 18)
+        val head = c.put(hbox().apply { gravity = Gravity.CENTER_VERTICAL })
+        head.put(text("Money", 18f, C.BONE, MEDIUM), 0, WRAP, weight = 1f)
+        val state = head.put(pill("", C.BONE2), WRAP, WRAP)
+        if (b["budget"].isNotBlank()) c.put(text("They mentioned a budget of ${b["budget"]}", 14f, C.GOLD), top = 6)
+
+        fun watch(e: EditText, after: () -> Unit) = e.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, c: Int, d: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, c: Int, d: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) { edited = true; after() }
+        })
+        fun amountField(key: String, title: String, hint: String): EditText {
+            c.put(label(title), top = 12)
+            val e = c.put(field(b[key], hint), top = 6)
+            e.inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            inputs[key] = e
+            return e
+        }
+
+        c.put(label("Currency"), top = 12)
+        val curView = c.put(picker(Money.currency(b)) {}, top = 6)
+        val fee = amountField("fee", "Agreed fee", "e.g. 45000")
+        val got = amountField("received", "Received so far (advance + later payments)", "0")
+        val costs = amountField("costs", "Costs (band, travel, sound)", "0")
+        val sum = c.put(text("", 15f, C.BONE2), top = 12)
+
+        fun refresh() {
+            collect()
+            val cur = Money.currency(b)
+            val f = Money.fee(b); val r = Money.received(b); val k = Money.costs(b)
+            val late = b.localDate?.isBefore(LocalDate.now()) == true
+            when {
+                f == 0L -> { state.text = "No fee yet"; state.setTextColor(C.BONE2) }
+                r >= f -> { state.text = "Paid in full"; state.setTextColor(C.GOLD) }
+                else -> { state.text = "${Money.fmt(f - r, cur)} due"; state.setTextColor(if (late) C.EMBER else C.BONE) }
+            }
+            sum.text = if (f == 0L) "Write the fee down once it's agreed. Money only counts gigs that are confirmed or played."
+            else listOfNotNull(
+                "Due ${Money.fmt((f - r).coerceAtLeast(0), cur)}",
+                if (r > f) "received ${Money.fmt(r - f, cur)} more than the fee" else null,
+                "you keep ${Money.fmt(f - k, cur)}",
+            ).joinToString(" · ")
+        }
+        curView.setOnClickListener {
+            choose("Currency", Money.CURRENCIES) { b["currency"] = it; curView.text = it; refresh() }
+        }
+        listOf(fee, got, costs).forEach { watch(it) { refresh() } }
+
+        val row = c.put(hbox(), top = 12)
+        row.put(button("Paid in full") {
+            collect()
+            if (Money.fee(b) == 0L) { android.widget.Toast.makeText(this, "Write the fee first", android.widget.Toast.LENGTH_SHORT).show(); return@button }
+            got.setText(Money.fee(b).toString()); save(quiet = true); refresh()
+        }, 0, WRAP, weight = 1f, end = 8)
+        row.put(button("+ Payment") { addPayment(got) { refresh() } }, 0, WRAP, weight = 1f)
+
+        c.put(label("Budget they mentioned"), top = 12)
+        val budget = c.put(field(b["budget"], "e.g. ₹40,000–50,000"), top = 6)
+        inputs["budget"] = budget
+        watch(budget) {}
+        refresh()
+    }
+
+    /** Adds an advance or later payment on top of what's already received. */
+    private fun addPayment(got: EditText, after: () -> Unit) {
+        val e = field("", "Amount").apply { inputType = android.text.InputType.TYPE_CLASS_NUMBER }
+        val box = android.widget.FrameLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(e) }
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Payment received")
+            .setView(box)
+            .setPositiveButton("Add") { _, _ ->
+                val add = Money.amount(e.text.toString()) ?: return@setPositiveButton
+                val now = (Money.amount(got.text.toString()) ?: 0L) + add
+                got.setText(now.toString())
+                b["notes"] = listOf(b["notes"], "Payment ${Money.fmt(add, Money.currency(b))} on ${LocalDate.now()}").filter { it.isNotBlank() }.joinToString("\n")
+                inputs["notes"]?.setText(b["notes"])
+                save(quiet = true); after()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun renderStatus() {

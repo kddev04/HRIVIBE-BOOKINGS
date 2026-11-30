@@ -169,11 +169,11 @@ class CaptureActivity : Activity() {
         val text = input.text.toString() + if (partial.isNotBlank()) " $partial" else ""
         val f = Parser.parse(text)
         fieldsBox.removeAllViews()
-        val show = listOf("date", "time", "attendees", "type", "genre", "venue", "city", "duration", "lineup", "name")
-        val labels = FIELDS.toMap()
+        val show = listOf("date", "time", "attendees", "type", "genre", "venue", "city", "duration", "lineup", "name", "budget")
+        val labels = FIELDS.toMap() + ("budget" to "Budget")
         for (k in show) {
             val v = f[k]
-            if (v == null && k in setOf("genre", "city", "name")) continue
+            if (v == null && k in setOf("genre", "city", "name", "budget")) continue
             val row = fieldsBox.put(hbox(), top = if (fieldsBox.childCount == 0) 0 else 8)
             row.put(text(labels[k] ?: k, 14f, C.DIM), dp(124), WRAP)
             row.put(text(v?.let { pretty(k, it) } ?: "not yet", 15f, if (v != null) C.BONE else 0x55EFE7D9, if (v != null) MEDIUM else null), 0, WRAP, weight = 1f)
@@ -334,6 +334,7 @@ class CaptureActivity : Activity() {
                 .filter { it.isNotBlank() }.joinToString("\n").takeLast(2000)
         }
         Store.save(b)
+        Notify.cancel(this, Notify.ID_AFTER_CALL) // noted, so the "was that a booking?" prompt is answered
         startActivity(Intent(this, BookingActivity::class.java).putExtra("id", b.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
     }

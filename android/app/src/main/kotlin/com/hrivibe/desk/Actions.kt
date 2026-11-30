@@ -32,6 +32,8 @@ object Actions {
     const val DECLINE = "decline"
     const val TELL = "tell"       // send the confirm / decline message into their chat
     const val UNDO = "undo"
+    const val PLAYED = "played"   // the morning after: status -> played
+    const val PAID = "paid"       // received = fee
 
     fun pi(ctx: Context, b: Booking, what: String, extras: Bundle = Bundle()): PendingIntent {
         val i = Intent(ctx, ActionReceiver::class.java)
@@ -167,6 +169,27 @@ class ActionReceiver : BroadcastReceiver() {
                 Store.save(b)
                 done("Declined · ${b.title}", "Off the calendar. Tell them, or undo if that was a slip.",
                     listOf(Actions.tell(ctx, b, Actions.DECLINE), Actions.undo(ctx, b, before)))
+            }
+            Actions.PLAYED, Actions.PAID -> {
+                if (what == Actions.PLAYED) b.status = "done"
+                if (what == Actions.PAID) {
+                    if (Money.fee(b) == 0L) return done("${b.title} has no fee yet", "Tap to add the fee first.")
+                    b["received"] = Money.fee(b).toString()
+                }
+                Store.save(b)
+                val nid = (b.id + "after").hashCode()
+                Notify.cancel(ctx, nid)
+                val cur = Money.currency(b)
+                // what's left: still owed after "played", or nothing after "paid"
+                if (Money.due(b) > 0) afterGig(ctx, b)
+                else Notify.post(ctx, nid, Notify.builder(ctx, Notify.CH_REMIND)
+                    .setContentTitle(if (what == Actions.PAID) "Paid in full · ${b.title}" else "Played · ${b.title}")
+                    .setContentText(if (Money.fee(b) > 0) "${Money.fmt(Money.fee(b), cur)} received. Undo if that was a slip." else "Marked played.")
+                    .setContentIntent(Notify.openPI(ctx, b.id))
+                    .addAction(Actions.undo(ctx, b, before))
+                    .setAutoCancel(true)
+                    .setTimeoutAfter(30 * 60_000L)
+                    .build())
             }
             Actions.UNDO -> {
                 val prev = intent.getStringExtra("prev")?.let { runCatching { Booking.fromJson(JSONObject(it), false) }.getOrNull() } ?: return

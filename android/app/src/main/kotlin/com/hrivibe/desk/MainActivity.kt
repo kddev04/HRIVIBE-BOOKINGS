@@ -32,12 +32,13 @@ class MainActivity : Activity() {
     private var picked: LocalDate? = null
     private val onStore: () -> Unit = { render() }
 
-    private val tabs = listOf("Today", "Calendar", "Leads", "Setup")
+    private val tabs = listOf("Today", "Calendar", "Leads", "Money", "Setup")
+    private val SETUP = 4
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         App.ensure(this)
-        tab = savedInstanceState?.getInt("tab") ?: if (setupLeft() > 0 && Store.all().isEmpty()) 3 else 0
+        tab = savedInstanceState?.getInt("tab") ?: if (setupLeft() > 0 && Store.all().isEmpty()) SETUP else 0
         val root = vbox().apply { setBackgroundColor(C.INK) }
         content = root.put(FrameLayout(this), MATCH, 0, weight = 1f)
         nav = root.put(hbox().apply {
@@ -60,16 +61,17 @@ class MainActivity : Activity() {
         nav.removeAllViews()
         tabs.forEachIndexed { i, name ->
             val on = i == tab
-            val badge = if (i == 3 && setupLeft() > 0) " ·${setupLeft()}" else ""
-            nav.put(text(name + badge, 14f, if (on) C.GOLD else C.DIM, MEDIUM).apply {
+            val badge = if (i == SETUP && setupLeft() > 0) " ·${setupLeft()}" else ""
+            nav.put(text(name + badge, 13f, if (on) C.GOLD else C.DIM, MEDIUM).apply {
                 gravity = Gravity.CENTER
                 minHeight = dp(52)
+                maxLines = 1
                 background = if (on) rounded(C.PANEL, dp(14).toFloat()) else null
                 setOnClickListener { tab = i; render() }
             }, 0, WRAP, weight = 1f)
         }
         content.removeAllViews()
-        content.addView(when (tab) { 0 -> today(); 1 -> calendar(); 2 -> leads(); else -> setup() })
+        content.addView(when (tab) { 0 -> today(); 1 -> calendar(); 2 -> leads(); 3 -> money(); else -> setup() })
     }
 
     private fun page(): Pair<ScrollView, LinearLayout> {
@@ -138,6 +140,19 @@ class MainActivity : Activity() {
                 card.put(text(listOf(b["attendees"].let { if (it.isBlank()) "" else "$it people" }, b["duration"]).filter { it.isNotBlank() }.joinToString(" · "), 15f, C.DIM), top = 2)
         }
 
+        val money = Money.insights(all, now)
+        if (money.dues.isNotEmpty()) {
+            val owed = Money.totals(money.dues)
+            val c = col.put(card().apply {
+                background = ripple(rounded(C.PANEL, dp(14).toFloat(), dp(1), if (money.overdue.isNotEmpty()) C.EMBER else C.LINE))
+                setOnClickListener { tab = 3; render() }
+            }, top = 14)
+            c.put(label("Still to come in", if (money.overdue.isNotEmpty()) C.EMBER else C.GOLD))
+            c.put(text(Money.show(owed) { it.due }, 22f, C.BONE, MEDIUM), top = 4)
+            c.put(text("From ${money.dues.size} ${if (money.dues.size == 1) "gig" else "gigs"}" +
+                (if (money.overdue.isNotEmpty()) " · ${money.overdue.size} already played" else "") + ". Tap for Money.", 14f, C.DIM), top = 2)
+        }
+
         if (fresh.isNotEmpty()) {
             col.put(label("Needs a reply"), top = 26)
             fresh.take(6).forEach { b -> col.put(bookingRow(b) { openBooking(b.id) }) }
@@ -156,7 +171,7 @@ class MainActivity : Activity() {
 
         // the whiteboard row: where this month's enquiries came from
         col.put(label("This month, by where they came from"), top = 26)
-        val thisMonth = all.filter { it.receivedAt.startsWith(YearMonth.now().toString()) }
+        val thisMonth = all.filter { it.receivedDate?.let { d -> YearMonth.from(d) } == YearMonth.now() }
         val tiles = col.put(hbox(), top = 8)
         listOf("email", "whatsapp", "instagram", "call").forEachIndexed { i, key ->
             val ch = channel(key)
@@ -173,12 +188,13 @@ class MainActivity : Activity() {
         }
         val site = thisMonth.count { it.source == "website" }
         if (site > 0) col.put(text("Plus $site from the website form.", 14f, C.DIM), top = 8)
+        col.put(button("How the app works") { startActivity(Intent(this, GuideActivity::class.java)) }, top = 20)
 
         val left = setupLeft()
         if (left > 0) {
             val c = col.put(card().apply {
                 background = ripple(rounded(C.PANEL, dp(14).toFloat(), dp(1), C.EMBER))
-                setOnClickListener { tab = 3; render() }
+                setOnClickListener { tab = SETUP; render() }
             }, top = 24)
             c.put(text("Finish setup: $left ${if (left == 1) "switch" else "switches"} left", 16f, C.BONE, MEDIUM))
             c.put(text("Auto-replies and the call bubble need Android permissions.", 14f, C.DIM), top = 2)
@@ -186,7 +202,7 @@ class MainActivity : Activity() {
         if (Prefs.token.isBlank()) {
             val c = col.put(card().apply {
                 background = ripple(rounded(C.PANEL, dp(14).toFloat(), dp(1), C.GOLD))
-                setOnClickListener { tab = 3; render() }
+                setOnClickListener { tab = SETUP; render() }
             }, top = 14)
             c.put(text("Connect the central bookings list", 16f, C.BONE, MEDIUM))
             c.put(text("Website enquiries and a backup of everything. Tap, then paste the admin token.", 14f, C.DIM), top = 2)
@@ -270,6 +286,102 @@ class MainActivity : Activity() {
         startActivity(Intent(this, BookingActivity::class.java).putExtra("source", source).apply { date?.let { putExtra("date", it.toString()) } })
     }
 
+    // ---------------- Money ----------------
+
+    private fun money(): View {
+        val (scroll, col) = page()
+        val now = LocalDate.now()
+        val i = Money.insights(Store.all(), now)
+        col.put(display("Money", 34f))
+        col.put(text("Counts gigs that are ✸ confirmed or played. Holds and enquiries never count. Test leads are left out.", 14f, C.DIM), top = 4)
+
+        // this month at a glance
+        fun tile(row: LinearLayout, title: String, value: String, color: Int, last: Boolean = false) {
+            val t = row.put(vbox().apply {
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = rounded(C.PANEL, dp(12).toFloat(), dp(1), C.LINE)
+            }, 0, WRAP, weight = 1f, end = if (last) 0 else 8)
+            t.put(label(title))
+            t.put(text(value, 19f, color, MEDIUM), top = 4)
+        }
+        col.put(label(now.format(DateTimeFormatter.ofPattern("MMMM", Locale.ENGLISH)) + ": gigs on the books", C.GOLD), top = 20)
+        val r1 = col.put(hbox(), top = 8)
+        tile(r1, "Booked", Money.show(i.month) { it.booked }, C.BONE)
+        tile(r1, "Received", Money.show(i.month) { it.received }, C.BONE, last = true)
+        val r2 = col.put(hbox(), top = 8)
+        tile(r2, "Costs", Money.show(i.month) { it.costs }, C.BONE2)
+        tile(r2, "You keep", Money.show(i.month) { it.profit }, C.GOLD, last = true)
+
+        // what's owed
+        val owed = Money.totals(i.dues)
+        col.put(label("Still to come in"), top = 24)
+        if (i.dues.isEmpty()) col.put(text("Nothing due. Every confirmed gig with a fee is paid in full.", 15f, C.BONE2), top = 6)
+        else {
+            col.put(text(Money.show(owed) { it.due }, 26f, if (i.overdue.isNotEmpty()) C.EMBER else C.BONE, MEDIUM), top = 4)
+            if (i.overdue.isNotEmpty()) col.put(text("${i.overdue.size} played ${if (i.overdue.size == 1) "gig hasn't" else "gigs haven't"} been paid in full.", 14f, C.EMBER), top = 2)
+            i.dues.take(8).forEach { b ->
+                val late = b.localDate?.isBefore(now) == true
+                val row = col.put(hbox().apply {
+                    setPadding(0, dp(10), 0, dp(10))
+                    background = ripple(rounded(C.INK, dp(8).toFloat()))
+                    setOnClickListener { openBooking(b.id) }
+                }, top = 2)
+                val left = row.put(vbox(), 0, WRAP, weight = 1f, end = 10)
+                left.put(text(b.title, 16f, C.BONE, MEDIUM))
+                left.put(text(listOf(if (b.localDate != null) b.whenText() else "No date", if (late) "played, unpaid" else "").filter { it.isNotBlank() }.joinToString(" · "), 13f, if (late) C.EMBER else C.DIM), top = 2)
+                row.put(text(Money.fmt(Money.due(b), Money.currency(b)), 16f, if (late) C.EMBER else C.BONE, MEDIUM), WRAP, WRAP)
+            }
+        }
+        if (i.noFee.isNotEmpty()) {
+            val c = col.put(card().apply { background = rounded(C.PANEL, dp(14).toFloat(), dp(1), C.GOLD) }, top = 14)
+            c.put(text("${i.noFee.size} confirmed ${if (i.noFee.size == 1) "gig has" else "gigs have"} no fee written down", 15f, C.BONE, MEDIUM))
+            c.put(text("Add the fee so the totals are right: " + i.noFee.take(4).joinToString(", ") { it.title }, 14f, C.DIM), top = 2)
+            c.setOnClickListener { openBooking(i.noFee.first().id) }
+        }
+
+        // the year
+        col.put(label("${now.year}: booked per month"), top = 26)
+        col.put(Bars(this).apply { current = YearMonth.from(now); months = i.byMonth }, top = 8)
+        val r3 = col.put(hbox(), top = 10)
+        tile(r3, "Booked this year", Money.show(i.year) { it.booked }, C.BONE)
+        tile(r3, "You keep", Money.show(i.year) { it.profit }, C.GOLD, last = true)
+        val r4 = col.put(hbox(), top = 8)
+        tile(r4, "Next 90 days", "${i.aheadGigs} ${if (i.aheadGigs == 1) "gig" else "gigs"} · " + Money.show(i.ahead) { it.booked }, C.BONE)
+        tile(r4, "Average fee", if (i.avgFee > 0) Money.fmt(i.avgFee) else "—", C.BONE, last = true)
+
+        // the funnel
+        col.put(label("${now.year}: enquiries to gigs"), top = 26)
+        val steps = listOf("Enquiries" to i.leads, "Answered" to i.replied, "Held or booked" to i.held, "Confirmed" to i.booked, "Declined" to i.declined)
+        val max = (steps.maxOf { it.second }).coerceAtLeast(1)
+        steps.forEach { (name, n) ->
+            val r = col.put(hbox().apply { gravity = Gravity.CENTER_VERTICAL }, top = 6)
+            r.put(text(name, 14f, C.BONE2), dp(118), WRAP)
+            val track = r.put(android.widget.FrameLayout(this), 0, dp(14), weight = 1f, end = 10)
+            track.addView(View(this).apply { background = rounded(C.PANEL2, dp(7).toFloat()) }, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
+            track.post {
+                val w = (track.width * n / max.toFloat()).toInt().coerceAtLeast(if (n > 0) dp(6) else 0)
+                track.addView(View(this).apply { background = rounded(if (name == "Declined") 0xFF6E6A66.toInt() else C.GOLD, dp(7).toFloat()) },
+                    android.widget.FrameLayout.LayoutParams(w, MATCH))
+            }
+            r.put(text("$n", 14f, C.BONE, MEDIUM), dp(36), WRAP)
+        }
+        col.put(text(if (i.leads == 0) "No enquiries logged this year yet." else "${i.conversion}% of this year's enquiries became confirmed gigs.", 14f, C.DIM), top = 8)
+
+        // where the gigs come from: the whiteboard letters
+        col.put(label("Where the gigs come from"), top = 26)
+        i.sources.filter { it.leads > 0 || it.key != "website" }.forEach { s ->
+            val ch = channel(s.key)
+            val r = col.put(hbox().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, dp(8)) })
+            r.put(badge(ch, 34), dp(34), dp(34), end = 12)
+            val mid = r.put(vbox(), 0, WRAP, weight = 1f, end = 8)
+            mid.put(text(ch.label, 15f, C.BONE, MEDIUM))
+            mid.put(text("${s.leads} ${if (s.leads == 1) "enquiry" else "enquiries"} · ${s.booked} booked" + if (s.leads > 0) " · ${s.rate}%" else "", 13f, C.DIM), top = 2)
+            r.put(text(if (s.bookedInr > 0) Money.fmt(s.bookedInr) else "", 15f, C.BONE, MEDIUM), WRAP, WRAP)
+        }
+        i.topOccasion?.let { col.put(text("Most booked occasion: $it.", 14f, C.DIM), top = 10) }
+        return scroll
+    }
+
     // ---------------- Setup ----------------
 
     private fun hasPerm(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
@@ -284,6 +396,7 @@ class MainActivity : Activity() {
         val (scroll, col) = page()
         col.put(display("Setup", 34f))
         col.put(text("Five switches and the app runs on its own.", 16f, C.BONE2), top = 4)
+        col.put(button("How the app works") { startActivity(Intent(this, GuideActivity::class.java)) }, top = 12)
         // not connected yet: this is the step people look for, so it goes first
         if (Prefs.token.isBlank()) syncSection(col)
 
@@ -375,7 +488,7 @@ class MainActivity : Activity() {
         col.put(button("4. Pretend a group mentions you") {
             Sim.post(this, "@Hritik are you free on 31 Dec for the Lonavala NYE party? Need a 4 piece band", "Aman (test)", "Event Managers Pune (test)")
         }, top = 8)
-        col.put(button("5. Pretend a call just ended") { Notify.afterCall(this, "+91 98765 43210") }, top = 8)
+        col.put(button("5. Pretend a call just ended") { Notify.afterCall(this, "Test caller (test)") }, top = 8)
         col.put(button("6. Pretend an Instagram DM") {
             Sim.post(this, "hey! are you available for our college fest on 14th Feb 2027? what's your fee for a full band", "nmims.fest (test)", channel = "instagram")
         }, top = 8)
@@ -387,6 +500,13 @@ class MainActivity : Activity() {
             Sim.post(this, "Hi, need a band for my brother's wedding, can you do 19th or 20th Dec?", "Kabir (test)")
         }, top = 8)
         if (Prefs.simLastReply.isNotBlank()) col.put(text("Last auto-reply sent:\n${Prefs.simLastReply}", 14f, C.BONE2), top = 10)
+        val tests = Store.all().filter { it.isTest }
+        col.put(text("Test leads are marked (test). They never go to the central list and never count in Money.", 14f, C.DIM), top = 14)
+        col.put(button(if (tests.isEmpty()) "No test leads to remove" else "Remove ${tests.size} test ${if (tests.size == 1) "lead" else "leads"}") {
+            Store.all().filter { it.isTest }.forEach { Store.delete(it.id) }
+            Notify.clearTests(this)
+            toast("Test leads removed"); render()
+        }, top = 8)
         return scroll
     }
 

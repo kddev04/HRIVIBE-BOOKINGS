@@ -46,6 +46,17 @@ object Notify {
         if (canPost(ctx)) ctx.getSystemService(NotificationManager::class.java).notify(id, n)
     }
 
+    /** Takes the Setup test messages and anything about a (test) lead out of the shade. */
+    fun clearTests(ctx: Context) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.activeNotifications.filter { sbn ->
+            val ex = sbn.notification.extras
+            val words = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_BIG_TEXT)
+                .joinToString(" ") { ex.getCharSequence(it)?.toString().orEmpty() }
+            sbn.notification.channelId == CH_SIM || words.contains("(test)")
+        }.forEach { nm.cancel(it.tag, it.id) }
+    }
+
     fun cancel(ctx: Context, id: Int) = ctx.getSystemService(NotificationManager::class.java).cancel(id)
 
     fun captureIntent(ctx: Context, source: String, contact: String, bookingId: String? = null): Intent =
@@ -82,6 +93,10 @@ object Notify {
 
     fun afterCall(ctx: Context, contact: String) {
         cancel(ctx, ID_DURING_CALL)
+        // already noted through the bubble during the call: don't ask again
+        val digits = contact.filter { it.isDigit() }.takeLast(10)
+        val since = java.time.Instant.now().minusSeconds(20 * 60).toString()
+        if (digits.length >= 6 && Store.all().any { it.source == "call" && it["contact"].filter { c -> c.isDigit() }.endsWith(digits) && it.updatedAt > since }) return
         val pi = capturePI(ctx, contact)
         val who = if (contact.isNotBlank()) " with $contact" else ""
         post(ctx, ID_AFTER_CALL, builder(ctx, CH_CALL)
@@ -122,6 +137,8 @@ object Notify {
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setContentIntent(openPI(ctx, b.id))
             .setAutoCancel(true)
+            // its own group, so stock Android doesn't fold several leads into one stack and hide the buttons
+            .setGroup("lead-" + b.id)
         Actions.forLead(ctx, b, proposed, issue).forEach { nb.addAction(it) }
         post(ctx, b.id.hashCode(), nb.build())
     }

@@ -44,7 +44,8 @@ object Sync {
                     if (res.code != 404) check(res)
                     Prefs.deleted = Prefs.deleted - id
                 }
-                for (b in Store.all().filter { it.dirty }) {
+                // test leads from the Setup buttons stay on the phone
+                for (b in Store.all().filter { it.dirty && !it.isTest }) {
                     val body = b.toServerJson().toString()
                     var res = if (b.onServer) http("$base/api/bookings/${b.id}", token, body, override = "PATCH")
                     else http("$base/api/bookings", token, body)
@@ -61,7 +62,7 @@ object Sync {
                 arrived.filter { it.source == "website" && it.status == "new" }
                     .filter { (runCatching { java.time.Instant.parse(it.receivedAt).toEpochMilli() }.getOrNull() ?: 0L) > recent }
                     .forEach { b -> Notify.lead(ctx, b, "Website enquiry from ${b.title}",
-                        listOf(b.whenText(), b.summary(), b["msg"].take(120)).filter { it.isNotBlank() }.joinToString(" · ")) }
+                        listOf(Notify.digest(b), b["msg"].take(120)).filter { it.isNotBlank() }.joinToString("\n")) }
                 val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())
                 "Synced at $time · ${arr.length()} in the central list" + if (sent > 0) " · $sent sent" else ""
             } catch (e: Exception) {

@@ -31,6 +31,7 @@ object Parser {
         if ("duration" !in out) findDuration(t)?.let { out["duration"] = it }
         if ("lineup" !in out) findLineup(t)?.let { out["lineup"] = it }
         if ("name" !in out) findName(rest)?.let { out["name"] = it }
+        if ("budget" !in out) findBudget(t)?.let { out["budget"] = it }
         // a date only goes in when the whole message agrees on one (no "19th or 20th", no Saturday that isn't)
         val whole = dates(normalise(raw), today)
         if (whole.issue != null) out.remove("date")
@@ -51,6 +52,7 @@ object Parser {
         "duration" to Regex("^duration$"),
         "lineup" to Regex("^(?:type|line\\s?-?\\s?up|band(?:\\s+size)?)$"),
         "name" to Regex("^(?:name|contact person)$"),
+        "budget" to Regex("^(?:budget|our budget|approx\\.? budget)$"),
     )
     private val COLON_LINE = Regex("^\\s*[*•\\-]?\\s*([A-Za-z][A-Za-z.&/ \\-]{1,40}?)\\s*:\\s*(.*)$")
     private val DASH_LINE = Regex("^\\s*[*•]?\\s*([A-Za-z][A-Za-z.&/ ]{1,40}?)\\s+[\\-–]\\s+(.*)$")
@@ -76,6 +78,7 @@ object Parser {
                 "type" -> out["type"] = eventType(v) ?: value.take(60)
                 "lineup" -> findLineup(v)?.let { out["lineup"] = it }
                 "attendees" -> out["attendees"] = value.take(20)
+                "budget" -> out["budget"] = findBudget(v) ?: findBudget("budget $v") ?: value.take(60)
                 else -> out[key] = value.take(160)
             }
         }
@@ -342,6 +345,70 @@ object Parser {
         val found = GENRES.findAll(t).map { it.value }.distinct().toList()
         if (found.isEmpty()) return null
         return found.joinToString(", ") { g -> g.split(" ").joinToString(" ") { w -> w.replaceFirstChar { it.titlecase(Locale.ENGLISH) } } }
+    }
+
+    // ---------- budget they mention ----------
+
+    private val CUR_WORDS = listOf(
+        Regex("^(₹|rs\\.?|inr|rupees?)$") to "INR", Regex("^(aed|dhs?|dirhams?)$") to "AED",
+        Regex("^(sgd|s\\$)$") to "SGD", Regex("^(usd|us\\$|\\$|dollars?)$") to "USD", Regex("^(myr|rm|ringgit)$") to "MYR",
+        Regex("^(thb|baht|฿)$") to "THB", Regex("^(eur|€|euros?)$") to "EUR", Regex("^(gbp|£|pounds?)$") to "GBP",
+    )
+    private const val CUR = "(₹|rs\\.?|inr|rupees|aed|dhs?|dirhams?|sgd|s\\$|usd|us\\$|\\$|dollars|myr|rm|ringgit|thb|baht|฿|eur|€|euros|gbp|£)"
+    private const val NUM = "(\\d+(?:,\\d+)*(?:\\.\\d+)?)"
+    private const val UNIT = "(?:\\s*(k|thousand|lakhs?|lacs?|l|cr|crores?)\\b)?"
+    private val AMOUNT = Regex("$NUM$UNIT(?:\\s*(?:-|to)\\s*$NUM$UNIT)?")
+    private val CUR_THEN_AMOUNT = Regex("(?<![a-z])$CUR\\s*$NUM$UNIT(?:\\s*(?:-|to)\\s*$NUM$UNIT)?")
+    private val AMOUNT_THEN_CUR = Regex("\\b$NUM$UNIT(?:\\s*(?:-|to)\\s*$NUM$UNIT)?\\s*$CUR(?![a-z])")
+    // words that introduce the client's own number; "fee" / "charges" are them asking for Hritik's
+    private val BUDGET_WORD = Regex("\\b(budget|budjet|can pay|could pay|paying|we pay|will pay|offer|offering)\\b")
+
+    private fun scale(n: String, unit: String?): Long? {
+        val v = n.replace(",", "").toDoubleOrNull() ?: return null
+        val m = when (unit?.lowercase(Locale.ENGLISH)) {
+            "k", "thousand" -> 1_000.0
+            "lakh", "lakhs", "lac", "lacs", "l" -> 100_000.0
+            "cr", "crore", "crores" -> 10_000_000.0
+            else -> 1.0
+        }
+        return Math.round(v * m)
+    }
+
+    private fun budgetText(cur: String, a: Long, b: Long?) =
+        Money.fmt(a, cur) + (b?.let { "–" + if (cur == "INR") Money.indian(it) else String.format(Locale.ENGLISH, "%,d", it) } ?: "")
+
+    private fun curOf(s: String) = CUR_WORDS.firstOrNull { it.first.matches(s.trim()) }?.second ?: "INR"
+
+    /** "budget is 40-50k" -> "₹40,000–50,000", "AED 5000" -> "AED 5,000". Null when no budget is named. */
+    fun findBudget(t: String): String? {
+        fun range(n1: String, u1: String, n2: String, u2: String): Pair<Long, Long?>? {
+            // "40-50k": the unit on the second number covers the first
+            val a = scale(n1, u1.ifBlank { u2 }) ?: return null
+            val b = if (n2.isBlank()) null else scale(n2, u2) ?: return null
+            if (a < 500 || (b != null && b < a)) return null
+            return a to b
+        }
+        CUR_THEN_AMOUNT.find(t)?.let { m ->
+            val g = m.groupValues
+            range(g[2], g[3], g[4], g[5])?.let { (a, b) -> return budgetText(curOf(g[1]), a, b) }
+        }
+        AMOUNT_THEN_CUR.find(t)?.let { m ->
+            val g = m.groupValues
+            range(g[1], g[2], g[3], g[4])?.let { (a, b) -> return budgetText(curOf(g[5]), a, b) }
+        }
+        for (w in BUDGET_WORD.findAll(t)) {
+            val window = t.substring(w.range.last + 1, minOf(t.length, w.range.last + 45))
+            for (m in AMOUNT.findAll(window)) {
+                // a day of the month, not money: "budget for 20 dec is 60k"
+                val after = window.substring(m.range.last + 1)
+                if (Regex("^\\s*(?:st|nd|rd|th)?\\s*(?:of\\s+)?$MON").containsMatchIn(after)) continue
+                // a count or a time, not money: "budget for 800 guests", "8pm"
+                if (Regex("^\\s*(?:people|persons|guests|pax|log|hours?|hrs?|mins?|minutes?|am|pm|baje|piece|songs?|[:./]\\d)").containsMatchIn(after)) continue
+                val g = m.groupValues
+                range(g[1], g[2], g[3], g[4])?.let { (a, b) -> return budgetText("INR", a, b) }
+            }
+        }
+        return null
     }
 
     // ---------- place, name ----------

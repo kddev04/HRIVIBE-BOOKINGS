@@ -63,6 +63,8 @@ The Android app uses a second, token-protected endpoint:
 | `PATCH /api/bookings/:id` | Change fields or status: `new`, `replied`, `tentative`, `confirmed`, `done`, `declined`. |
 | `DELETE /api/bookings/:id` | Remove a record. |
 
+Records also carry `fee`, `received`, `costs` (whole amounts), `currency` (INR, AED, SGD, THB, MYR, USD, EUR, GBP) and `budget`. Only the app, with the token, can set the money fields; the public form cannot. All of them are in the CSV export.
+
 PATCH and DELETE also accept `POST` with `X-HTTP-Method-Override`, because Android's `HttpURLConnection` can't send PATCH.
 
 ## HRIVIBE Desk (Android app)
@@ -76,11 +78,14 @@ PATCH and DELETE also accept `POST` with `X-HTTP-Method-Override`, because Andro
 - **Website:** form enquiries come in through the central list. The app checks every 30 minutes and notifies Hritik.
 - **Hritik decides:** every lead (WhatsApp, Instagram, groups, Gmail, website) arrives as one notification with the details the app picked out and three buttons: **Confirm <date> · Edit · Decline**. After Confirm or Decline, the next notification offers **Tell them** (sends the confirm or decline message into their chat, or opens WhatsApp, a Gmail draft or Instagram with it typed in) and **Undo**.
 - **No wrong dates:** Confirm only appears when the chat names one clear date that is ahead and free. If they give two dates ("19th or 20th Dec"), a weekday that doesn't match ("Saturday 20 Dec", which is a Sunday), or a date that has passed, the notification says so and offers only Edit and Decline. Counts and amounts ("2-3 hours", "50-60 people", "3/4 piece", "1-2 lakh", "7-11pm") are never read as dates. Before confirming, the app checks the date again and refuses to double-book.
+- **Money (funds manager):** every booking has a Money card: agreed fee, received so far (+ Payment, Paid in full), costs (band, travel, sound), currency, and the budget they mentioned (picked from chats and calls, e.g. "budget 80k" → ₹80,000). The morning after a gig: "How did it go?" with Mark played and Paid in full. The **Money** tab shows this month's booked / received / costs / what you keep, everything still owed (played and unpaid in red), rupees booked per month, the enquiry-to-gig funnel, and which of E, W, I, C brings the most work. Only confirmed and played gigs count; other currencies are totalled separately, never converted.
+- **Test leads:** the Setup test buttons create leads marked (test). They never sync, never count in Money, and Remove test leads clears them and their notifications.
+- **Guide:** Today → How the app works explains all of this inside the app.
 - **Calendar:** month grid marked like the board: ○ enquiry, △ date on hold, ✸ confirmed, with E / W / I / C letters under each date.
 - **Reminders:** the day before a gig, three hours before it, and a follow-up 24 h after an enquiry that hasn't moved.
 - **Sync:** Setup → Central bookings list → site address + the `BOOKINGS_ADMIN_TOKEN` value.
 
-Build: open `android/` in Android Studio, or run `gradlew assembleRelease` (JDK 17+). Tests (21, including the tricky date cases): `gradlew testDebugUnitTest`. The release APK is signed with the local debug key so it can be sideloaded. On Android 13+, a sideloaded app needs **App info → ⋮ → Allow restricted settings** before notification access can be switched on.
+Build: open `android/` in Android Studio, or run `gradlew assembleRelease` (JDK 17+). Tests (26: dates, money, budgets, replies): `gradlew testDebugUnitTest`. The release APK is signed with the local debug key so it can be sideloaded. On Android 13+, a sideloaded app needs **App info → ⋮ → Allow restricted settings** before notification access can be switched on.
 
 ## Roadmap
 

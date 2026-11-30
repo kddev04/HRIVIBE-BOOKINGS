@@ -35,6 +35,10 @@ object Reminders {
                 val dayOf = if (t != null) d.atTime(t).minusHours(3) else d.atTime(9, 0)
                 plan += dayOf.atZone(zone).toInstant().toEpochMilli() to "today"
             }
+            // the morning after: mark it played and settle the money
+            if (d != null && !b.isTest && (b.status == "confirmed" || (b.status == "done" && Money.due(b) > 0))) {
+                plan += d.plusDays(1).atTime(11, 0).atZone(zone).toInstant().toEpochMilli() to "after"
+            }
             if (b.status == "new" || b.status == "replied") {
                 runCatching { Instant.parse(b.receivedAt).toEpochMilli() }.getOrNull()
                     ?.let { plan += it + 24 * 3_600_000L to "followup" }
@@ -64,6 +68,7 @@ class ReminderReceiver : BroadcastReceiver() {
         App.ensure(ctx)
         val b = Store.get(intent.getStringExtra("id") ?: return) ?: return
         val kind = intent.getStringExtra("kind")
+        if (kind == "after") return afterGig(ctx, b)
         val (title, text) = when (kind) {
             "followup" -> {
                 if (b.status != "new" && b.status != "replied") return
@@ -81,6 +86,27 @@ class ReminderReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
             .build())
     }
+}
+
+/** "How did it go?" the morning after a gig, with Mark played and Paid in full. */
+fun afterGig(ctx: Context, b: Booking) {
+    if (b.status != "confirmed" && !(b.status == "done" && Money.due(b) > 0)) return
+    val cur = Money.currency(b)
+    val money = when {
+        Money.fee(b) == 0L -> "No fee written down yet: tap to add it."
+        Money.due(b) > 0 -> "${Money.fmt(Money.due(b), cur)} of ${Money.fmt(Money.fee(b), cur)} still due."
+        else -> "Paid in full."
+    }
+    val nb = Notify.builder(ctx, Notify.CH_REMIND)
+        .setContentTitle(if (b.status == "confirmed") "How did ${b.title} go?" else "Payment due · ${b.title}")
+        .setContentText(money)
+        .setStyle(android.app.Notification.BigTextStyle().bigText(listOf(b.whenText(), money).joinToString("\n")))
+        .setContentIntent(Notify.openPI(ctx, b.id))
+        .setAutoCancel(true)
+    if (b.status == "confirmed") nb.addAction(Actions.action("Mark played", Actions.pi(ctx, b, Actions.PLAYED)))
+    if (Money.due(b) > 0) nb.addAction(Actions.action("Paid in full", Actions.pi(ctx, b, Actions.PAID)))
+    nb.addAction(Actions.action("Edit", Notify.openPI(ctx, b.id)))
+    Notify.post(ctx, (b.id + "after").hashCode(), nb.build())
 }
 
 class BootReceiver : BroadcastReceiver() {

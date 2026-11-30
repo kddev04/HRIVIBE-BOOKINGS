@@ -12,9 +12,31 @@ export const STATUSES = ['new', 'replied', 'tentative', 'confirmed', 'done', 'de
 
 const MAX = {
   name: 80, type: 60, date: 10, time: 5, city: 120, venue: 160, msg: 1500, lineup: 40,
-  contact: 80, attendees: 20, genre: 80, duration: 40, notes: 2000,
+  contact: 80, attendees: 20, genre: 80, duration: 40, notes: 2000, budget: 60,
 };
-export const TEXT_FIELDS = ['name', 'lineup', 'type', 'date', 'time', 'city', 'venue', 'attendees', 'genre', 'duration', 'contact', 'msg', 'notes'];
+export const TEXT_FIELDS = ['name', 'lineup', 'type', 'date', 'time', 'city', 'venue', 'attendees', 'genre', 'duration', 'contact', 'msg', 'notes', 'budget'];
+
+// Money, kept by the app only: agreed fee, what has come in, what the gig cost (band, travel, sound).
+// Whole amounts as digit strings ("45000"), plus a currency code for international gigs.
+export const MONEY_FIELDS = ['fee', 'received', 'costs'];
+export const CURRENCIES = ['INR', 'AED', 'SGD', 'THB', 'MYR', 'USD', 'EUR', 'GBP'];
+
+/** "45,000" / "45000.00" / " 45000 " -> "45000"; anything that isn't a plain amount -> "". */
+export function cleanAmount(v) {
+  const s = String(v ?? '').replace(/[,\s]/g, '');
+  if (!/^\d{1,10}(\.\d{1,2})?$/.test(s)) return '';
+  return String(Math.round(Number(s)));
+}
+
+function pickMoney(body) {
+  const out = {};
+  for (const f of MONEY_FIELDS) if (f in body) out[f] = cleanAmount(body[f]);
+  if ('currency' in body) {
+    const c = String(body.currency ?? '').trim().toUpperCase();
+    out.currency = CURRENCIES.includes(c) ? c : '';
+  }
+  return out;
+}
 
 const clean = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
@@ -58,6 +80,9 @@ export function validateBooking(body, now = new Date(), { trusted = false } = {}
   const fields = pickFields(body);
   const record = Object.fromEntries(TEXT_FIELDS.map((f) => [f, fields[f] ?? '']));
   if (!trusted) record.notes = '';
+  // only the app (with the admin token) may record money
+  const money = trusted ? pickMoney(body) : {};
+  for (const f of [...MONEY_FIELDS, 'currency']) record[f] = money[f] ?? '';
   if (!record.name) return { ok: false, status: 400, error: 'Name is required' };
   const bad = checkFields(record);
   if (bad) return { ok: false, status: 400, error: bad };
@@ -76,7 +101,7 @@ export function validateBooking(body, now = new Date(), { trusted = false } = {}
 /** Apply an edit from the app to a stored record. Returns { ok, record } or { ok: false, status, error }. */
 export function applyUpdate(existing, body, now = new Date()) {
   if (!body || typeof body !== 'object') return { ok: false, status: 400, error: 'Expected a JSON object' };
-  const next = { ...existing, ...pickFields(body) };
+  const next = { ...existing, ...pickFields(body), ...pickMoney(body) };
   if ('status' in body) {
     if (!STATUSES.includes(body.status)) return { ok: false, status: 400, error: 'Unknown status' };
     next.status = body.status;
@@ -88,7 +113,7 @@ export function applyUpdate(existing, body, now = new Date()) {
   return { ok: true, record: next };
 }
 
-export const CSV_COLUMNS = ['id', 'receivedAt', 'status', 'source', 'name', 'contact', 'date', 'time', 'type', 'lineup', 'attendees', 'genre', 'venue', 'city', 'duration', 'msg', 'notes'];
+export const CSV_COLUMNS = ['id', 'receivedAt', 'status', 'source', 'name', 'contact', 'date', 'time', 'type', 'lineup', 'attendees', 'genre', 'venue', 'city', 'duration', 'currency', 'fee', 'received', 'costs', 'budget', 'msg', 'notes'];
 
 const csvCell = (v) => {
   let s = String(v ?? '');
