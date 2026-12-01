@@ -78,7 +78,10 @@ object Store {
                 if (s.id in gone) continue
                 val i = items.indexOfFirst { it.id == s.id }
                 if (i < 0) { items += s; arrived += s.copy() }
-                else if (!items[i].dirty || newer(s.updatedAt, items[i].updatedAt)) items[i] = s
+                // an unsynced edit here wins unless the server copy was changed later
+                else if (items[i].dirty) { if (newer(s.updatedAt, items[i].updatedAt)) items[i] = s else items[i].onServer = true }
+                // never let an older server copy (a stale read) overwrite what this phone already has
+                else if (!newer(items[i].updatedAt, s.updatedAt)) items[i] = s
                 else items[i].onServer = true
             }
             write()

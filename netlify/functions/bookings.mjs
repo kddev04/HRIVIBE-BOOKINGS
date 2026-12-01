@@ -23,7 +23,7 @@ export default async (req, context) => {
   if (!expected) return json(503, { ok: false, error: 'Set BOOKINGS_ADMIN_TOKEN in Netlify first' });
   if (!tokenMatches(tokenFrom(req), expected)) return json(401, { ok: false, error: 'Not allowed' });
 
-  const store = getStore('bookings');
+  const store = getStore({ name: 'bookings', consistency: 'strong' });
   const id = context.params?.id;
   // Android's HttpURLConnection can't send PATCH, so the app sends POST + this header
   const override = (req.headers.get('x-http-method-override') || '').toUpperCase();

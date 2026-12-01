@@ -10,7 +10,7 @@ export default async (req) => {
 
   if (!tokenMatches(tokenFrom(req), expected)) return new Response('Not allowed', { status: 401 });
 
-  const store = getStore('bookings');
+  const store = getStore({ name: 'bookings', consistency: 'strong' });
   const { blobs } = await store.list();
   const records = (await Promise.all(blobs.map((b) => store.get(b.key, { type: 'json' })))).filter(Boolean);
 

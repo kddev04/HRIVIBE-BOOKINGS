@@ -19,7 +19,7 @@ export default async (req) => {
   const v = validateBooking(body);
   if (!v.ok) return json(v.status, { ok: v.status < 300, error: v.error });
 
-  const store = getStore('bookings');
+  const store = getStore({ name: 'bookings', consistency: 'strong' });
   await store.setJSON(v.record.id, v.record);
   return json(201, { ok: true, id: v.record.id });
 };
